@@ -21,6 +21,8 @@ Ingen skjermbilder, ingen tastetrykk, ingen tekst fra vinduene. Claude kan lese 
 
 - Status: hva som logges nå, pause, eller hvorfor ingenting logges
 - **Pause 15 min / 1 time / til i morgen**, **Fortsett nå**
+- **Vis det Jonas har sendt …**: åpner en lesbar liste med de siste 200 oppføringene akkurat slik de gikk til Herah, og hva Macen hoppet over.
+  Lista finnes bare i minnet og forsvinner når Jonas avsluttes.
 - **Glem siste 15 min**: sletter det Macen har sendt de siste 15 minuttene (nøkkelen kan bare slette sine egne siste minutter, aldri lese noe)
 - **Åpne Jonas i Herah**, **Koble til Herah …**, **Start ved innlogging**
 
@@ -32,9 +34,15 @@ Ingen skjermbilder, ingen tastetrykk, ingen tekst fra vinduene. Claude kan lese 
 - Private vinduer i Vivaldi, Chrome, Edge og Brave sendes aldri. **Safari sier ikke fra om private vinduer.** Bruk pause der.
   Vivaldi bygger på Chromium. Hvis en Vivaldi-versjon ikke kan si om vinduet er privat, behandles den som Safari.
 - Ingenting registreres når du er borte (5 min uten mus/tastatur), når skjermen er låst, i pause, eller når loggen er av i Herah.
-- Adresser sendes uten det som står etter `?` og `#`. Herah fjerner i tillegg e-post, telefon, fødselsnummer, konto- og kortnummer og nøkler.
+- Adresser sendes uten det som står etter `?` og `#`. E-post, telefon, fødselsnummer, konto- og kortnummer og nøkler fjernes fra titlene på Macen før de sendes,
+  og Herah gjør det samme én gang til.
 - Nøkkelen ligger i nøkkelringen. Det som ikke er sendt ennå, ligger i `~/Library/Application Support/Jonas/queue.json`.
 - Loggen slettes i Herah etter 7 dager (kan endres til 1–90).
+
+## Hvis øyet er borte fra menylinjen
+
+Åpne Jonas fra Programmer. Kjører den allerede, viser den et statusvindu med «Vis det Jonas har sendt» og pause.
+På MacBook med kamerahakk skjules ikonene når programmet foran har mange menyer: klikk på skrivebordet, så kommer øyet fram.
 
 ## Hvis byggingen feiler med «this SDK is not supported by the compiler»
 

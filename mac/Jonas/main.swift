@@ -75,6 +75,30 @@ func decide(_ list: [Rule], app: String, host: String) -> String? {
   return out
 }
 
+/// Samme rensing som `redact` i api/skjerm.ts (endre begge): fjernes på Macen før noe sendes, og på serveren igjen.
+let redactionPatterns: [(String, String)] = [
+  (#"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"#, "[e-post]"),
+  (#"\b(?:sk|pk|rk|fw|fws|fwo|ghp|gho|ghs|github_pat|xox[abpr]|AKIA)[-_][A-Za-z0-9_-]{12,}"#, "[nøkkel]"),
+  (#"[A-Za-z0-9_\-+/=]{40,}"#, "[nøkkel]"),
+  (#"\b\d{4}[ .]\d{2}[ .]\d{5}\b"#, "[kontonummer]"),
+  (#"\b[0-7]\d[01]\d{3}[ ]?\d{5}\b"#, "[fødselsnummer]"),
+  (#"\b(?:\d[ -]?){12,18}\d\b"#, "[kortnummer]"),
+  (#"(?:\+47[ ]?)?\b[2-9]\d{2}[ ]?\d{2}[ ]?\d{3}\b"#, "[telefon]"),
+  (#"(?:\+47[ ]?)?\b[2-9]\d[ ]\d{2}[ ]\d{2}[ ]\d{2}\b"#, "[telefon]"),
+]
+let redactions: [(NSRegularExpression, String)] = redactionPatterns.compactMap { p in
+  guard let re = try? NSRegularExpression(pattern: p.0) else { return nil }
+  return (re, p.1)
+}
+
+func redact(_ s: String) -> String {
+  var out = s
+  for (re, template) in redactions {
+    out = re.stringByReplacingMatches(in: out, range: NSRange(out.startIndex..., in: out), withTemplate: template)
+  }
+  return out
+}
+
 func cleanURL(_ raw: String) -> (url: String, host: String)? {
   guard var c = URLComponents(string: raw), let scheme = c.scheme?.lowercased(), scheme == "https" || scheme == "http",
         let h = c.host?.lowercased(), !h.isEmpty else { return nil }
@@ -151,6 +175,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
   var lastSent: Date?
   var problem: String?
   var scripts: [String: NSAppleScript] = [:]
+  var sent: [Entry] = []                 // de siste som gikk til Herah (bare i minnet, borte når Jonas avsluttes)
+  var skipped: [String: Int] = [:]       // hva Macen hoppet over siden oppstart, og hvorfor
+  let maxSent = 200
 
   var allRules: [Rule] {
     var list = builtinRules + serverRules
@@ -208,8 +235,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if let p = pausedUntil, p <= now { pausedUntil = nil }
     updateIcon()
     guard token != nil, serverActive, !isPaused, !locked else { closeSegment(end: now); return }
-    let anyInput = CGEventType(rawValue: ~0)!
-    let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput)
+    let kinds: [CGEventType] = [.mouseMoved, .keyDown, .leftMouseDown, .rightMouseDown, .scrollWheel, .leftMouseDragged]
+    let idle = kinds.map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) }.min() ?? 0
     if idle > idleLimit { closeSegment(end: now.addingTimeInterval(-idle)); return }
     guard let snap = snapshot() else { closeSegment(end: now); return }
     if let c = current, c.snap == snap { return }
@@ -245,9 +272,11 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     guard stop.timeIntervalSince(c.start) >= minSegment else { return }
     let s = c.snap
     let mode = decide(allRules, app: s.app, host: s.host)
-    if s.isPrivate || mode == "skjul" { return }
+    if s.isPrivate { skipped["\(s.app) – privat vindu", default: 0] += 1; return }
+    if mode == "skjul" { skipped[s.host.isEmpty ? s.app : "\(s.app) – \(s.host)", default: 0] += 1; return }
     let keep = mode != "bare_program"
-    queue.append(Entry(at: iso.string(from: c.start), until: iso.string(from: stop), app: s.app, title: keep ? s.title : nil, url: keep ? s.url : nil))
+    queue.append(Entry(at: iso.string(from: c.start), until: iso.string(from: stop), app: s.app,
+                       title: keep ? s.title.map(redact) : nil, url: keep ? s.url : nil))
     if queue.count > maxQueue { queue.removeFirst(queue.count - maxQueue) }
   }
 
@@ -288,6 +317,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         self.sending = false
         if code == 200, let data, let r = try? JSONDecoder().decode(Reply.self, from: data) {
           self.queue.removeFirst(min(batch.count, self.queue.count))
+          self.sent.append(contentsOf: batch)
+          if self.sent.count > self.maxSent { self.sent.removeFirst(self.sent.count - self.maxSent) }
           self.serverActive = r.aktiv
           if let regler = r.regler {
             self.serverRules = regler
@@ -358,6 +389,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     add("Glem siste 15 min", #selector(forget15))
     menu.addItem(.separator())
+    add("Vis det Jonas har sendt …", #selector(showSent))
     add("Åpne Jonas i Herah", #selector(openHerah))
     add("Koble til Herah …", #selector(showConnect))
     add("Start ved innlogging", #selector(toggleLogin)).state = SMAppService.mainApp.status == .enabled ? .on : .off
@@ -406,6 +438,53 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   @objc func quit() { NSApp.terminate(nil) }
+
+  /// Lesbar liste over det som gikk til Herah, nyeste først. Skrives til en midlertidig fil og åpnes i standard tekstprogram.
+  @objc func showSent() {
+    let df = DateFormatter(); df.locale = Locale(identifier: "nb_NO"); df.dateFormat = "d.M. 'kl.' HH:mm:ss"
+    let tf = DateFormatter(); tf.locale = Locale(identifier: "nb_NO"); tf.dateFormat = "HH:mm:ss"
+    var lines = ["Det Jonas har sendt til Herah – de siste \(sent.count), nyeste først",
+                 "Lista finnes bare på denne Macen og forsvinner når Jonas avsluttes.",
+                 "Herah renser og sjekker reglene én gang til før noe lagres. Det som faktisk er lagret, ser du på Jonas-siden i Herah.", ""]
+    if sent.isEmpty { lines.append("(Ingenting er sendt siden Jonas startet.)") }
+    for e in sent.reversed() {
+      let a = iso.date(from: e.at), b = iso.date(from: e.until)
+      lines.append("\(a.map { df.string(from: $0) } ?? e.at)–\(b.map { tf.string(from: $0) } ?? e.until)   \(e.app)")
+      if let t = e.title { lines.append("    Tittel:  \(t)") }
+      if let u = e.url { lines.append("    Adresse: \(u)") }
+      if e.title == nil && e.url == nil { lines.append("    (bare programnavnet)") }
+    }
+    if !queue.isEmpty { lines += ["", "Venter på å bli sendt: \(queue.count)"] }
+    lines += ["", "Hoppet over på Macen siden oppstart (sendes aldri):"]
+    if skipped.isEmpty { lines.append("    (ingenting)") }
+    for (what, n) in skipped.sorted(by: { $0.value > $1.value }) { lines.append("    \(what): \(n)") }
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("Jonas – sendt til Herah.txt")
+    do {
+      try lines.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
+      NSWorkspace.shared.open(url)
+    } catch {
+      info("Fikk ikke laget lista: \(error.localizedDescription)")
+    }
+  }
+
+  /// Åpner du Jonas fra Programmer mens den kjører (f.eks. når øyet er skjult bak kamerahakket), vises status her.
+  func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+    NSApp.activate(ignoringOtherApps: true)
+    let a = NSAlert()
+    a.messageText = "Jonas kjører"
+    a.informativeText = statusText() + (lastSent.map { "\nSist sendt kl. \(hhmm($0))" } ?? "") +
+      "\n\nSer du ikke øyet i menylinjen, kan det være skjult bak kamerahakket når programmet foran har mange menyer. " +
+      "Klikk på skrivebordet, så kommer det fram."
+    a.addButton(withTitle: "OK")
+    a.addButton(withTitle: "Vis det Jonas har sendt")
+    a.addButton(withTitle: isPaused ? "Fortsett nå" : "Pause 15 min")
+    switch a.runModal() {
+    case .alertSecondButtonReturn: showSent()
+    case .alertThirdButtonReturn: if isPaused { resume() } else { pause15() }
+    default: break
+    }
+    return false
+  }
 
   @objc func screenLocked(_ n: Notification) { locked = true; closeSegment(end: Date()) }
   @objc func screenUnlocked(_ n: Notification) { locked = false }
