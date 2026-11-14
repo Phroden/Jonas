@@ -36,6 +36,12 @@ Ingen skjermbilder, ingen tastetrykk, ingen tekst fra vinduene. Claude kan lese 
 - Nøkkelen ligger i nøkkelringen. Det som ikke er sendt ennå, ligger i `~/Library/Application Support/Jonas/queue.json`.
 - Loggen slettes i Herah etter 7 dager (kan endres til 1–90).
 
+## Hvis byggingen feiler med «this SDK is not supported by the compiler»
+
+Da er Command Line Tools halvveis oppdatert: en ny SDK, men den gamle kompilatoren. `install.sh` prøver da de eldre SDK-ene av seg selv.
+Passer ingen, oppdater Command Line Tools under **Systeminnstillinger → Generelt → Programvareoppdatering** (eller `softwareupdate --list` og
+`softwareupdate --install "<navnet på Command Line Tools>"`), og kjør skriptet igjen.
+
 ## Oppdatere
 
 Kjør `bash mac/install.sh` igjen. Appen er signert lokalt (ad hoc), så macOS kan be om tillatelsen til Tilgjengelighet på nytt etter en oppdatering:
