@@ -1,4 +1,4 @@
-// Herah Skjerm – liten app i menylinjen på Macen som sender skjermloggen til Herah (api/skjerm.ts).
+// Jonas – liten app i menylinjen på Macen som sender skjermloggen til Herah (api/skjerm.ts).
 //
 // Hvert 5. sekund: hvilket program som er foran, vindustittelen (Tilgjengelighet) og adressen i nettleseren (AppleScript).
 // Når noe endrer seg, blir det forrige en oppføring med start og slutt. Hvert minutt sendes det som har samlet seg.
@@ -6,7 +6,7 @@
 //
 // Personvern på Macen også (før noe sendes):
 //   • Faste regler + egne regler fra Herah: passord, bank, elevdata og Herah selv sendes aldri, meldinger/e-post bare som programnavn.
-//   • Private vinduer i Chrome, Edge og Brave sendes aldri. Safari sier ikke fra om private vinduer – bruk pause.
+//   • Private vinduer i Vivaldi, Chrome, Edge og Brave sendes aldri. Safari sier ikke fra om private vinduer – bruk pause.
 //   • Ingenting registreres når du er borte (5 min uten mus/tastatur), skjermen er låst, i pause, eller loggen er av i Herah.
 //   • Adresser sendes uten ?spørring og #fragment. Nøkkelen ligger i nøkkelringen og kan bare sende (og glemme egne siste minutter).
 //
@@ -17,7 +17,7 @@ import ServiceManagement
 import Security
 
 let defaults = UserDefaults.standard
-let keychainService = "no.frodewerner.herah.skjerm"
+let keychainService = "no.frodewerner.herah.jonas"
 let idleLimit: TimeInterval = 300      // borte etter 5 min uten aktivitet
 let minSegment: TimeInterval = 10      // kortere enn 10 s sendes ikke
 let maxQueue = 2000
@@ -99,7 +99,21 @@ func chromium(_ id: String) -> String {
   end tell
   """
 }
+/// Vivaldi bygger på Chromium. Kan den ikke si om vinduet er privat, svarer skriptet «UNKNOWN» foran adressen,
+/// og da behandles Vivaldi som Safari (bruk pause i private vinduer).
+let vivaldi = """
+tell application id "com.vivaldi.Vivaldi"
+  if (count of windows) = 0 then return ""
+  set m to "UNKNOWN"
+  try
+    set m to (mode of front window) as text
+  end try
+  if m is "incognito" then return "PRIVATE"
+  return URL of active tab of front window
+end tell
+"""
 let browserScripts: [String: String] = [
+  "com.vivaldi.Vivaldi": vivaldi,
   "com.apple.Safari": "tell application id \"com.apple.Safari\" to if (count of windows) > 0 then return URL of current tab of front window",
   "com.google.Chrome": chromium("com.google.Chrome"),
   "com.microsoft.edgemac": chromium("com.microsoft.edgemac"),
@@ -146,7 +160,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
   var serverURL: URL? { defaults.string(forKey: "server").flatMap { URL(string: $0) } }
 
   var queueFile: URL {
-    let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("HerahSkjerm")
+    let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Jonas")
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     return dir.appendingPathComponent("queue.json")
   }
@@ -298,7 +312,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   func updateIcon() {
     let on = token != nil && serverActive && !isPaused && problem == nil
-    let img = NSImage(systemSymbolName: on ? "eye" : "eye.slash", accessibilityDescription: on ? "Herah Skjerm logger" : "Herah Skjerm logger ikke")
+    let img = NSImage(systemSymbolName: on ? "eye" : "eye.slash", accessibilityDescription: on ? "Jonas logger" : "Jonas logger ikke")
     img?.isTemplate = true
     item.button?.image = img
   }
@@ -344,12 +358,12 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     add("Glem siste 15 min", #selector(forget15))
     menu.addItem(.separator())
-    add("Åpne Skjermlogg i Herah", #selector(openHerah))
+    add("Åpne Jonas i Herah", #selector(openHerah))
     add("Koble til Herah …", #selector(showConnect))
     add("Start ved innlogging", #selector(toggleLogin)).state = SMAppService.mainApp.status == .enabled ? .on : .off
     if !AXIsProcessTrusted() { add("Gi tillatelse til vindustitler …", #selector(openAccessibility)) }
     menu.addItem(.separator())
-    add("Avslutt Herah Skjerm", #selector(quit), key: "q")
+    add("Avslutt Jonas", #selector(quit), key: "q")
   }
 
   func pause(until d: Date) { pausedUntil = d; closeSegment(end: Date()); updateIcon() }
@@ -369,13 +383,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     URLSession.shared.dataTask(with: req) { _, resp, _ in
       let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
       DispatchQueue.main.async {
-        self.info(code == 200 ? "De siste 15 minuttene er glemt." : "Fikk ikke slettet i Herah (\(code)). Bruk «Slett siste 15 min» på Skjermlogg-siden.")
+        self.info(code == 200 ? "De siste 15 minuttene er glemt." : "Fikk ikke slettet i Herah (\(code)). Bruk «Slett siste 15 min» på Jonas-siden i Herah.")
       }
     }.resume()
   }
 
   @objc func openHerah() {
-    guard let base = serverURL, let u = URL(string: base.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/#/skjermlogg") else { return }
+    guard let base = serverURL, let u = URL(string: base.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/#/jonas") else { return }
     NSWorkspace.shared.open(u)
   }
 
@@ -399,7 +413,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
   func info(_ text: String) {
     NSApp.activate(ignoringOtherApps: true)
     let a = NSAlert()
-    a.messageText = "Herah Skjerm"
+    a.messageText = "Jonas"
     a.informativeText = text
     a.runModal()
   }
@@ -408,7 +422,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     NSApp.activate(ignoringOtherApps: true)
     let a = NSAlert()
     a.messageText = "Koble til Herah"
-    a.informativeText = "Lag en enhet under Apper → Skjermlogg i Herah og lim inn nøkkelen her. Den lagres i nøkkelringen og kan bare sende til skjermloggen."
+    a.informativeText = "Lag en enhet under Apper → Jonas i Herah og lim inn nøkkelen her. Den lagres i nøkkelringen og kan bare sende til skjermloggen."
     let server = NSTextField(string: defaults.string(forKey: "server") ?? "https://herah.frodewerner.no")
     let key = NSSecureTextField(string: "")
     key.placeholderString = "fws_…"
@@ -427,7 +441,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     guard let u = URL(string: s), u.scheme == "https" || ["localhost", "127.0.0.1"].contains(u.host ?? "") else {
       info("Adressen må begynne med https://"); return
     }
-    guard t.hasPrefix("fws_") else { info("Nøkkelen skal begynne med fws_ – lag den under Skjermlogg i Herah."); return }
+    guard t.hasPrefix("fws_") else { info("Nøkkelen skal begynne med fws_ – lag den under Apper → Jonas i Herah."); return }
     defaults.set(s, forKey: "server")
     Keychain.save(t)
     token = t
@@ -435,7 +449,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     serverActive = true
     flush(force: true)
     if !AXIsProcessTrusted() {
-      info("Koblet til. Gi også Herah Skjerm tillatelse under Personvern og sikkerhet → Tilgjengelighet, ellers sendes bare programnavnene.")
+      info("Koblet til. Gi også Jonas tillatelse under Personvern og sikkerhet → Tilgjengelighet, ellers sendes bare programnavnene.")
       openAccessibility()
     }
   }
