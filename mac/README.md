@@ -1,7 +1,8 @@
 # Jonas (Mac)
 
 Jonas er en liten app i menylinjen som sender **skjermloggen** til Herah: hvilket program som er foran, vindustittelen og adressen i nettleseren, med tid.
-Ingen skjermbilder, ingen tastetrykk, ingen tekst fra vinduene. Claude kan lese loggen gjennom KI-koblingen (verktøyet `skjermlogg`) når du har slått det på.
+Ingen skjermbilder, ingen tastetrykk, ingen tekst fra vinduene. Claude kan lese loggen gjennom KI-koblingen (verktøyet `skjermlogg`) når du har slått det på,
+og hente teksten på en side fra loggen med `les_side` når du spør om den (hentes da av Herah-serveren, uten innlogging, og lagres ikke).
 
 ## Installere
 
