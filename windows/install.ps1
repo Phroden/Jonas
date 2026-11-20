@@ -1,0 +1,45 @@
+﻿#Requires -Version 5.1
+# Installerer Jonas for Windows: kopierer Jonas.ps1 til %LOCALAPPDATA%\Jonas, lager en snarvei i Start-menyen og starter Jonas.
+# Kjør: høyreklikk på install.ps1 → «Kjør med PowerShell». Trenger ikke administrator, og ingenting annet må installeres.
+$ErrorActionPreference = 'Stop'
+try {
+  $src = Join-Path $PSScriptRoot 'Jonas.ps1'
+  if (-not (Test-Path $src)) { throw "Fant ikke Jonas.ps1 ved siden av install.ps1 ($PSScriptRoot)" }
+  $dir = Join-Path $env:LOCALAPPDATA 'Jonas'
+  $dst = Join-Path $dir 'Jonas.ps1'
+  New-Item -ItemType Directory -Force -Path $dir | Out-Null
+
+  # Stopp Jonas hvis den kjører (ved oppdatering)
+  Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.CommandLine -like '*\Jonas\Jonas.ps1*' -and $_.ProcessId -ne $PID } |
+    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  Start-Sleep -Milliseconds 500
+
+  Copy-Item $src $dst -Force
+  Unblock-File $dst
+
+  $ps = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+  $launch = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$dst`""
+  $sh = New-Object -ComObject WScript.Shell
+  $lnk = $sh.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Programs')) 'Jonas.lnk'))
+  $lnk.TargetPath = $ps
+  $lnk.Arguments = $launch
+  $lnk.WorkingDirectory = $dir
+  $lnk.Description = 'Jonas – skjermloggen til Herah'
+  $lnk.Save()
+  # Er «Start ved innlogging» slått på, peker den snarveien hit fra før – oppdater den også
+  $startup = Join-Path ([Environment]::GetFolderPath('Startup')) 'Jonas.lnk'
+  if (Test-Path $startup) { $s = $sh.CreateShortcut($startup); $s.TargetPath = $ps; $s.Arguments = $launch; $s.WorkingDirectory = $dir; $s.Save() }
+
+  Start-Process -FilePath $ps -ArgumentList $launch -WindowStyle Hidden
+  Write-Host ''
+  Write-Host 'Jonas er installert og startet.' -ForegroundColor Green
+  Write-Host 'Se etter øyet nede til høyre på oppgavelinja (det kan ligge under ˄). Høyreklikk på det for menyen.'
+  Write-Host 'Du finner også Jonas i Start-menyen.'
+} catch {
+  Write-Host ''
+  Write-Host "Installasjonen feilet: $($_.Exception.Message)" -ForegroundColor Red
+  Write-Host 'Kopier teksten over og send den til Claude.'
+}
+Write-Host ''
+Read-Host 'Trykk Enter for å lukke'

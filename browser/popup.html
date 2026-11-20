@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="nb">
+<head>
+  <meta charset="utf-8">
+  <title>Jonas</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header><img src="icons/on-32.png" alt="" width="20" height="20"> <b>Jonas</b> <span class="muted">for nettleseren</span></header>
+
+  <section id="setup" hidden>
+    <p class="muted">Lag en enhet av typen «Nettleser» under Apper → Jonas i Herah, og lim inn nøkkelen her.</p>
+    <label>Adresse <input id="server" type="url" value="https://herah.frodewerner.no"></label>
+    <label>Nøkkel <input id="token" type="password" placeholder="fws_…" autocomplete="off"></label>
+    <label>Navn på nettleseren <input id="app" placeholder="f.eks. Vivaldi"></label>
+    <button id="connect" class="primary">Koble til</button>
+    <p id="setup-msg" class="msg" role="status"></p>
+  </section>
+
+  <section id="main" hidden>
+    <p id="status" class="status" role="status"></p>
+    <p id="last" class="muted"></p>
+    <div class="row">
+      <button data-pause="15">Pause 15 min</button>
+      <button data-pause="60">Pause 1 time</button>
+      <button id="resume" hidden>Fortsett nå</button>
+    </div>
+    <div class="row">
+      <button id="forget">Glem siste 15 min</button>
+      <button id="show">Vis det som er sendt</button>
+    </div>
+    <ol id="sent" class="sent" hidden></ol>
+    <div class="row foot">
+      <a id="open" href="#" class="link">Åpne Jonas i Herah</a>
+      <button id="disconnect" class="link">Koble fra</button>
+    </div>
+    <p class="muted small">Kjører aldri i private vinduer. Sender bare adressen (uten ?-delen) og tittelen på fanen du ser på.</p>
+  </section>
+  <script src="lib.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

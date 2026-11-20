@@ -61,6 +61,10 @@ slå Jonas av og på i lista.
 Slå av **Start ved innlogging**, avslutt appen, og slett `~/Applications/Jonas.app` og `~/Library/Application Support/Jonas`.
 Stopp enheten under Apper → Jonas i Herah.
 
+## Nettleserutvidelsen
+
+På Mac leser Jonas adressene i nettleseren selv. Utvidelsen i `browser/` (laget for Windows) virker også på Mac, men trengs ikke her.
+
 ## Jonas og Claude i Chrome
 
 De gjør to forskjellige ting og fungerer fint sammen:

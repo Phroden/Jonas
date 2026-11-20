@@ -1,0 +1,47 @@
+# Jonas for Windows
+
+Jonas er et øye i systemstatusfeltet (nede til høyre på oppgavelinja) som sender **skjermloggen** til Herah: hvilket program som er foran,
+og vindustittelen, med tid. Ingen skjermbilder, ingen tastetrykk, ingen tekst fra vinduene.
+
+**Nettleseren logges ikke herfra.** Adressene og titlene i Vivaldi, Chrome og Edge sendes av nettleserutvidelsen (`browser/`), som aldri kjører i private vinduer.
+Installer begge.
+
+Virker på Windows 10 og 11, også på ARM (Snapdragon X). Bruker bare Windows PowerShell og .NET Framework, som følger med Windows – ingenting annet må installeres.
+
+## Installere
+
+1. Lag en enhet i Herah: **Apper → Jonas → Legg til enhet** (type **Windows**). Kopier nøkkelen (`fws_…`). Den vises bare én gang.
+2. Last ned Herah-repoet som zip fra GitHub (**Code → Download ZIP**) og pakk det ut.
+3. Åpne mappen `windows`, høyreklikk på `install.ps1` og velg **Kjør med PowerShell**.
+   Spør Windows om du vil kjøre skriptet, svar ja. Det trengs ikke administrator.
+4. Jonas åpner **Koble Jonas til Herah**. Lim inn adressen (`https://herah.frodewerner.no`) og nøkkelen.
+5. Høyreklikk på øyet og slå på **Start ved innlogging**. Ligger øyet under **˄**, kan du dra det ned på oppgavelinja.
+6. Installer nettleserutvidelsen (se `browser/README.md`).
+7. Slå på loggen i Herah (**Lagre det enhetene sender**), hvis den ikke er på fra før.
+
+Når Jonas starter, kan et PowerShell-vindu blinke kort. Det er normalt.
+
+## Menyen (høyreklikk eller venstreklikk på øyet)
+
+- Status: hva som logges nå, pause, eller hvorfor ingenting logges
+- **Pause 15 min / 1 time / til i morgen**, **Fortsett nå**
+- **Glem siste 15 min**: sletter det PC-en har sendt de siste 15 minuttene (nøkkelen kan bare slette sine egne siste minutter, aldri lese noe)
+- **Vis det Jonas har sendt …**: åpner en liste i Notisblokk med de siste 200 oppføringene slik de gikk til Herah, og hva PC-en hoppet over
+- **Åpne Jonas i Herah**, **Koble til Herah …**, **Start ved innlogging**, **Avslutt Jonas**
+
+## Personvern
+
+- Reglene fra Herah gjelder: passordbehandlere og bank sendes aldri, Teams, Outlook og meldinger bare som programnavn. Egne regler lager du i Herah.
+  Ingenting registreres før Jonas har hentet reglene første gang.
+- Titlene renses for e-post, telefon, fødselsnummer, konto- og kortnummer og nøkler før de sendes, og Herah gjør det samme én gang til.
+- Ingenting registreres når du er borte (5 min uten mus/tastatur), når skjermen er låst, i pause, eller når loggen er av i Herah.
+- Nøkkelen er kryptert for Windows-brukeren din i `%APPDATA%\Jonas\config.json`. Det som ikke er sendt når du avslutter, ligger i `%APPDATA%\Jonas\queue.json`.
+
+## Oppdatere
+
+Last ned zip-fila på nytt og kjør `install.ps1` igjen. Den stopper Jonas, bytter ut skriptet og starter Jonas på nytt. Innstillingene beholdes.
+
+## Avinstallere
+
+Slå av **Start ved innlogging**, velg **Avslutt Jonas**, og slett mappene `%LOCALAPPDATA%\Jonas` og `%APPDATA%\Jonas` og snarveien **Jonas** i Start-menyen.
+Stopp enheten under Apper → Jonas i Herah.

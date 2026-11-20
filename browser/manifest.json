@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Jonas for nettleseren",
+  "short_name": "Jonas",
+  "version": "1.0",
+  "description": "Sender adressen og tittelen på fanen du ser på til skjermloggen i Herah. Kjører aldri i private vinduer.",
+  "permissions": ["tabs", "storage", "alarms", "idle"],
+  "host_permissions": ["https://herah.frodewerner.no/*"],
+  "optional_host_permissions": ["https://*/*", "http://localhost/*"],
+  "incognito": "not_allowed",
+  "background": { "service_worker": "background.js" },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Jonas",
+    "default_icon": { "16": "icons/on-16.png", "32": "icons/on-32.png" }
+  },
+  "icons": { "16": "icons/on-16.png", "32": "icons/on-32.png", "48": "icons/on-48.png", "128": "icons/on-128.png" }
+}
