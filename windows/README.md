@@ -24,9 +24,10 @@ Når Jonas starter, kan et PowerShell-vindu blinke kort. Det er normalt.
 
 ## Panelet (venstreklikk på ikonet)
 
-Et venstreklikk på ikonet åpner **Jonas-panelet** i Herah (I dag, Møter, Finn og Rutiner). Fanen **Finn** er: et lite vindu nede til høyre der du søker i alt Jonas har logget (alle dagene loggen tar vare på) –
-programmer, titler, adresser og tekst du har husket. Det er en side i Herah (`#/jonas/finn`), åpnet som app-vindu i Vivaldi (der du er logget inn)
-eller Edge. Første gang i Edge må du logge inn i Herah. Søket bruker din vanlige innlogging – Jonas-nøkkelen på PC-en kan fortsatt bare sende.
+Et venstreklikk på ikonet åpner **Jonas-panelet**: et lite vindu nede til høyre med fanene I dag, Møter, Finn og Rutiner – bare panelet, uten resten av Herah
+(er det åpent fra før, hentes det fram). **Finn** søker i alt Jonas har logget (alle dagene loggen tar vare på) – programmer, titler, adresser og tekst du har husket.
+Panelet er en side i Herah (`#/jonas/finn?vindu=1`), åpnet som app-vindu i Vivaldi (der du er logget inn) eller Edge. Første gang i Edge må du logge inn i Herah.
+Det bruker din vanlige innlogging – Jonas-nøkkelen på PC-en kan fortsatt bare sende. Lenker til resten av Herah åpnes i en vanlig fane.
 Høyreklikk gir menyen som før.
 
 ## Husk dette vinduet (Win+Shift+J)

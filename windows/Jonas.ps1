@@ -124,6 +124,38 @@ public static class JonasCapture {
     } finally { if (old != IntPtr.Zero) SetThreadDpiAwarenessContext(old); }
   }
 }
+// Panelvinduet: finn app-vinduet med tittelen «Jonas» (Herah setter den i vindusmodus) i Vivaldi eller Edge, og legg det nede ved ikonet.
+// Nettleseren bryr seg ikke om --window-size når den kjører fra før, så vinduet flyttes og krympes her.
+public static class JonasWindow {
+  delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr l);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int max);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int ht, uint flags);
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+  public static IntPtr Find(string title) {
+    IntPtr found = IntPtr.Zero;
+    EnumWindows((h, l) => {
+      if (!IsWindowVisible(h)) return true;
+      var sb = new System.Text.StringBuilder(256);
+      GetWindowText(h, sb, 256);
+      if (sb.ToString() != title) return true;
+      uint pid; GetWindowThreadProcessId(h, out pid);
+      string name = "";
+      try { name = System.Diagnostics.Process.GetProcessById((int)pid).ProcessName.ToLowerInvariant(); } catch { }
+      if (name == "vivaldi" || name == "msedge") { found = h; return false; }
+      return true;
+    }, IntPtr.Zero);
+    return found;
+  }
+  public static void Place(IntPtr h, int x, int y, int w, int ht) {
+    ShowWindow(h, 9);  // SW_RESTORE: ikke maksimert
+    SetWindowPos(h, IntPtr.Zero, x, y, w, ht, 0x0004 | 0x0040);  // SWP_NOZORDER | SWP_SHOWWINDOW
+    SetForegroundWindow(h);
+  }
+}
 '@
 
 # ---------------------------------------------------------------------------
@@ -482,19 +514,50 @@ $Tray.add_MouseClick({
 
 # «Finn» er en side i Herah (#/jonas/finn), åpnet som et lite app-vindu nede ved ikonet – i Vivaldi hvis den finnes (der er du
 # logget inn i Herah), ellers i Edge, som alltid finnes i Windows. Søket bruker vanlig innlogging; Jonas-nøkkelen kan ikke lese noe.
+# Panelvinduet legges nede til høyre ved ikonet, 460 × 720 (skalert etter skjermens DPI når Jonas er DPI-bevisst)
+function Get-PanelBounds {
+  $wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+  $scale = 1.0
+  try { $g = [System.Drawing.Graphics]::FromHwnd([IntPtr]::Zero); $scale = $g.DpiX / 96.0; $g.Dispose() } catch { }
+  $w = [int][Math]::Min(460 * $scale, $wa.Width - 24); $h = [int][Math]::Min(720 * $scale, $wa.Height - 24)
+  return @{ x = [int]($wa.Right - $w - 12); y = [int]($wa.Bottom - $h - 12); w = $w; h = $h }
+}
+function Move-Panel([IntPtr]$hwnd) {
+  $b = Get-PanelBounds
+  [JonasWindow]::Place($hwnd, $b.x, $b.y, $b.w, $b.h)
+}
+$script:PanelTimer = $null
 function Open-Finn {
   try {
-    $url = $script:Config.server.TrimEnd('/') + '/#/jonas/finn'
-    $wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
-    $w = 460; $h = 720
-    $x = [Math]::Max(0, $wa.Right - $w - 12); $y = [Math]::Max(0, $wa.Bottom - $h - 12)
+    # Er panelet åpent fra før, hentes det fram i stedet for å åpne et nytt
+    $open = [JonasWindow]::Find('Jonas')
+    if ($open -ne [IntPtr]::Zero) { Move-Panel $open; return }
+    $url = $script:Config.server.TrimEnd('/') + '/#/jonas/finn?vindu=1'
+    $b = Get-PanelBounds
+    $w = $b.w; $h = $b.h; $x = $b.x; $y = $b.y
     $exe = @(
       (Join-Path $env:LOCALAPPDATA 'Vivaldi\Application\vivaldi.exe'),
       (Join-Path $env:ProgramFiles 'Vivaldi\Application\vivaldi.exe'),
       (Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'),
       (Join-Path $env:ProgramFiles 'Microsoft\Edge\Application\msedge.exe')
     ) | Where-Object { Test-Path $_ } | Select-Object -First 1
-    if ($exe) { Start-Process -FilePath $exe -ArgumentList "--app=$url", "--window-size=$w,$h", "--window-position=$x,$y" }
+    if ($exe) {
+      Start-Process -FilePath $exe -ArgumentList "--app=$url", "--window-size=$w,$h", "--window-position=$x,$y"
+      # Kjører nettleseren fra før, brukes størrelsen den husket sist (ofte hele skjermen): vent på vinduet (høyst 10 s) og legg det på plass
+      if ($script:PanelTimer) { $script:PanelTimer.Stop(); $script:PanelTimer.Dispose() }
+      $script:PanelTries = 0
+      $script:PanelTimer = New-Object System.Windows.Forms.Timer
+      $script:PanelTimer.Interval = 250
+      $script:PanelTimer.add_Tick({
+        $script:PanelTries++
+        $hwnd = [JonasWindow]::Find('Jonas')
+        if ($hwnd -ne [IntPtr]::Zero -or $script:PanelTries -ge 40) {
+          $script:PanelTimer.Stop()
+          if ($hwnd -ne [IntPtr]::Zero) { try { Move-Panel $hwnd } catch { Write-JonasLog "Panelvinduet: $($_.Exception.Message)" } }
+        }
+      })
+      $script:PanelTimer.Start()
+    }
     else { Start-Process $url }
   } catch {
     Write-JonasLog "Finn: $($_.Exception.Message)"

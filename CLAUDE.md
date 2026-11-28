@@ -15,7 +15,8 @@ Repoet er **offentlig**: ingen nøkler, adresser til private tjenester, elevnavn
   bare når det er foran og brukeren er aktiv, og sendes bare når teksten er endret; ett vindu, bare i minnet; stopper når vinduet lukkes, «Slutt å følge» eller «Glem siste 15 min».
 - Ikonet er logoen (hunden med halsbånd, `logo/jonas.png`): på Windows ligger den som base64 i `Jonas.ps1` (`$JonasPng`, `New-JonasIcon`: gråtonet ved av/pause, prikk grønn/gul/rød; øyet er bare reserve), i utvidelsen `browser/icons/`. Mac beholder øyet (menylinjen vil ha enfargede ikoner). `test/icon.ps1` lager ikonene på Windows.
 - `pause_til` i svaret = pause satt i Herah: vis «Pause fra Herah til kl. …» (manglende felt = ingen pause).
-- Venstreklikk på ikonet (Windows, `Open-Finn`) åpner Herah-siden `#/jonas/finn` (Jonas-panelet) som app-vindu (`--app=`) i Vivaldi, ellers Edge, nede ved ikonet. Programmene leser aldri
+- Venstreklikk på ikonet (Windows, `Open-Finn`) åpner Herah-siden `#/jonas/finn?vindu=1` (Jonas-panelet i vindusmodus: uten Herahs sidemeny, tittel «Jonas») som app-vindu (`--app=`) i Vivaldi, ellers Edge.
+  Nettleseren ignorerer `--window-size` når den kjører fra før, så `JonasWindow.Find`/`Place` finner vinduet på tittelen og legger det nede ved ikonet (460 × 720 etter DPI); er det åpent fra før, hentes det fram. Programmene leser aldri
   fra Herah selv – søket bruker brukerens innlogging i nettleseren, og enhetsnøkkelen kan bare sende.
 - Personvern før alt: ingen skjermbilder sendes eller lagres (bare det lokale bildet «Husk dette vinduet» leser tekst fra, og det kastes med en gang), ingen tastetrykk; private nettleservinduer sendes aldri; adresser uten `?`/`#`; titler renses før sending; pause, «Glem siste 15 min»
   og «Vis det Jonas har sendt» finnes i alle tre.
@@ -25,5 +26,5 @@ Repoet er **offentlig**: ingen nøkler, adresser til private tjenester, elevnavn
 
 ## Test
 - `deno test test/` – utvidelsens hjelpefunksjoner.
-- `pwsh -File test/parse.ps1` – syntakssjekk av PowerShell-skriptene. `test/ocr.ps1` prøver tekstgjenkjenningen (bare på Windows; hoppes over uten). `test/icon.ps1` lager ikonene (bare på Windows).
+- `pwsh -File test/parse.ps1` – syntakssjekk av PowerShell-skriptene. `test/ocr.ps1` prøver tekstgjenkjenningen (bare på Windows; hoppes over uten). `test/icon.ps1` lager ikonene (bare på Windows). `test/compile.ps1` kompilerer C#-koden i `Add-Type` (bare på Windows) – en feil der stopper Jonas ved oppstart.
 - GitHub Actions (`.github/workflows/test.yml`) kjører Deno-testene, typesjekker Swift på macOS og sjekker PowerShell-skriptene i Windows PowerShell 5.1 på Windows.

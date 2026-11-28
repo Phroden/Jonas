@@ -30,3 +30,6 @@ jobs:
       - name: Lag ikonene (hunden med statusprikk) i Windows PowerShell 5.1
         shell: powershell
         run: ./test/icon.ps1
+      - name: Kompiler C#-koden (hurtigtast, bilde av vinduet, panelvinduet) i Windows PowerShell 5.1
+        shell: powershell
+        run: ./test/compile.ps1
