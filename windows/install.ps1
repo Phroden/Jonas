@@ -9,11 +9,15 @@ try {
   $dst = Join-Path $dir 'Jonas.ps1'
   New-Item -ItemType Directory -Force -Path $dir | Out-Null
 
-  # Stopp Jonas hvis den kjører (ved oppdatering)
-  Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" -ErrorAction SilentlyContinue |
-    Where-Object { $_.CommandLine -like '*\Jonas\Jonas.ps1*' -and $_.ProcessId -ne $PID } |
-    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-  Start-Sleep -Milliseconds 500
+  # Stopp Jonas hvis den kjører (ved oppdatering), og vent til den faktisk er borte før den nye startes
+  $old = @(Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.CommandLine -like '*\Jonas\Jonas.ps1*' -and $_.ProcessId -ne $PID } | ForEach-Object { $_.ProcessId })
+  if ($old.Count) {
+    Write-Host 'Stopper Jonas som kjører …'
+    foreach ($id in $old) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
+    Wait-Process -Id $old -Timeout 15 -ErrorAction SilentlyContinue
+    Start-Sleep -Milliseconds 500
+  }
 
   Copy-Item $src $dst -Force
   Unblock-File $dst

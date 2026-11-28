@@ -18,12 +18,17 @@ Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Security
 [System.Windows.Forms.Application]::EnableVisualStyles()
 
-# Én Jonas om gangen
+# Én Jonas om gangen. Holder en annen Jonas fortsatt på å avslutte (f.eks. rett etter install.ps1), venter vi litt på den
+# i stedet for å gi opp – ellers startet ikke den nye etter en oppdatering.
 $created = $false
 $script:Mutex = New-Object System.Threading.Mutex($true, 'Local\JonasHerah', [ref]$created)
 if (-not $created) {
-  [System.Windows.Forms.MessageBox]::Show("Jonas kjører allerede. Se etter øyet nede til høyre – det kan ligge under ˄.", 'Jonas') | Out-Null
-  exit
+  $owned = $false
+  try { $owned = $script:Mutex.WaitOne(10000) } catch [System.Threading.AbandonedMutexException] { $owned = $true }  # den gamle ble stoppet
+  if (-not $owned) {
+    [System.Windows.Forms.MessageBox]::Show("Jonas kjører allerede. Se etter øyet nede til høyre – det kan ligge under ˄.", 'Jonas') | Out-Null
+    exit
+  }
 }
 
 Add-Type -TypeDefinition @'
