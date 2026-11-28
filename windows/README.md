@@ -22,6 +22,19 @@ Virker på Windows 10 og 11, også på ARM (Snapdragon X). Bruker bare Windows P
 
 Når Jonas starter, kan et PowerShell-vindu blinke kort. Det er normalt.
 
+## Husk dette vinduet (Win+Shift+J)
+
+Trykk **Win+Shift+J** mens et vindu er foran, så leser Jonas teksten i vinduet med Windows' egen tekstgjenkjenning og sender den til Herah.
+Da kan Claude svare på spørsmål om det du så, også etter at vinduet er lukket. Er Win+Shift+J opptatt, brukes **Ctrl+Alt+Shift+J** (menyen viser hvilken).
+
+- Bare når du trykker – aldri av seg selv.
+- Bildet av vinduet forlater aldri PC-en og lagres ikke. Bare den rensede teksten sendes (høyst 20 000 tegn).
+- **Nettlesere leses aldri** (det kan være et privat vindu – Claude kan lese åpne nettsider med `les_side`). Heller ikke meldinger og e-post
+  (Teams, Outlook …) eller noe reglene i Herah skjuler.
+- En melding nede til høyre sier hva som skjedde («Husket teksten i Word (1 234 tegn)», eller hvorfor ikke).
+- Teksten vises på Jonas-siden i Herah under «Tekst fra skjermen», og i «Vis det Jonas har sendt».
+- Trenger språkpakke med tekstgjenkjenning (norsk og engelsk har det). Mangler den, sier Jonas fra.
+
 ## Menyen (høyreklikk eller venstreklikk på øyet)
 
 - Status: hva som logges nå, pause, eller hvorfor ingenting logges
@@ -34,7 +47,8 @@ Når Jonas starter, kan et PowerShell-vindu blinke kort. Det er normalt.
 
 - Reglene fra Herah gjelder: passordbehandlere og bank sendes aldri, Teams, Outlook og meldinger bare som programnavn. Egne regler lager du i Herah.
   Ingenting registreres før Jonas har hentet reglene og rensemønstrene fra Herah første gang.
-- Titlene renses for e-post, telefon, fødselsnummer, konto- og kortnummer og nøkler før de sendes, og Herah gjør det samme én gang til.
+- Titlene (og teksten fra «Husk dette vinduet») renses for e-post, telefon, fødselsnummer, konto- og kortnummer og nøkler før de sendes,
+  og Herah gjør det samme én gang til. Virker ikke rensemønstrene fra Herah, sendes bare programnavn – aldri noe urenset.
 - Ingenting registreres når du er borte (5 min uten mus/tastatur), når skjermen er låst, i pause, eller når loggen er av i Herah.
 - Nøkkelen er kryptert for Windows-brukeren din i `%APPDATA%\Jonas\config.json`. Det som ikke er sendt når du avslutter, ligger i `%APPDATA%\Jonas\queue.json`.
 

@@ -1,7 +1,7 @@
 // Tester for utvidelsens rene hjelpefunksjoner (browser/lib.js). Kjør: deno test test/
 import { assert, assertEquals } from "jsr:@std/assert@1";
 await import("../browser/lib.js");
-const { cleanUrl, decide, redact, makeEntry, guessBrowser } = globalThis.JonasLib;
+const { cleanUrl, decide, redact, patternsOk, makeEntry, guessBrowser } = globalThis.JonasLib;
 
 // Slik Herah sender dem (et utvalg – de ekte kommer i svaret fra /api/skjerm/logg)
 const RENSING = [
@@ -26,11 +26,19 @@ Deno.test("reglene: domener med underdomener, ellers deler av navnet", () => {
   assertEquals(decide(REGLER, "Vivaldi", "notdnb.no"), null);
 });
 
-Deno.test("rensing med mønstrene fra Herah, og ugyldige mønstre hoppes over", () => {
+Deno.test("rensing med mønstrene fra Herah", () => {
   assertEquals(redact("Ring 912 34 567 eller kari@example.com", RENSING), "Ring [telefon] eller [e-post]");
-  assertEquals(redact("kort 4111 1111 1111 1111", [...RENSING, { monster: "(", erstatt: "x" }]), "kort [kortnummer]");
-  assertEquals(redact("uendret", undefined), "uendret");
   assertEquals(redact("$1 og $&", [{ monster: "og", erstatt: "$&$&" }]), "$1 $&$& $&", "erstatt tolkes som vanlig tekst");
+  assert(patternsOk(RENSING));
+});
+
+Deno.test("streng: mangler mønstrene eller virker ett av dem ikke, renses ingenting – og ingenting sendes", () => {
+  const broken = [...RENSING, { monster: "(", erstatt: "x" }];
+  assertEquals(redact("kort 4111 1111 1111 1111", broken), null);
+  assertEquals(redact("tekst", undefined), null);
+  assertEquals(redact("tekst", []), null);
+  assert(!patternsOk(broken) && !patternsOk(undefined) && !patternsOk([]));
+  assertEquals(redact("kari@example.com", RENSING), "[e-post]", "og virker igjen når mønstrene er gode");
 });
 
 Deno.test("oppføringen: for kort, skjult, bare programnavn, og renset tittel", () => {
@@ -43,6 +51,8 @@ Deno.test("oppføringen: for kort, skjult, bare programnavn, og renset tittel", 
   const ok = makeEntry(seg("Skriv til kari@example.com", "https://vg.no/", "vg.no", 60000), now, "Vivaldi", REGLER, 10000, RENSING);
   assertEquals([ok.title, ok.url, ok.app], ["Skriv til [e-post]", "https://vg.no/", "Vivaldi"]);
   assert(Date.parse(ok.until) - Date.parse(ok.at) >= 59000);
+  const strict = makeEntry(seg("Skriv til kari@example.com", "https://vg.no/", "vg.no", 60000), now, "Vivaldi", REGLER, 10000, [{ monster: "(", erstatt: "x" }]);
+  assertEquals([strict.title, strict.url, strict.app], [null, "https://vg.no/", "Vivaldi"], "uten virkende rensing: ingen tittel");
 });
 
 Deno.test("navnet på nettleseren", () => {

@@ -8,7 +8,10 @@ Repoet er **offentlig**: ingen nøkler, adresser til private tjenester, elevnavn
 - Alt brukeren ser, er på norsk.
 - Programmene snakker bare med `POST /api/skjerm/logg` og `POST /api/skjerm/glem` (se README). Reglene (`regler`) og rensemønstrene (`rensing`) kommer fra Herah –
   ingen egne kopier, og ingenting registreres før de er hentet. Gamle versjoner kjører hos brukeren, så svaret må tolkes tolerant (manglende felt = behold det forrige).
-- Personvern før alt: ingen skjermbilder eller tastetrykk; private nettleservinduer sendes aldri; adresser uten `?`/`#`; titler renses før sending; pause, «Glem siste 15 min»
+  **Streng rensing:** mangler mønstrene, eller kan ett av dem ikke brukes (eller rensingen feiler), sendes ingen titler eller tekst – bare programnavn – og programmet sier fra.
+- «Husk dette vinduet» (Windows: Win+Shift+J, ellers Ctrl+Alt+Shift+J; `Invoke-Remember`): bilde av vinduet foran → Windows.Media.Ocr → renset tekst som `text` i én oppføring.
+  Bare når brukeren trykker; bildet lagres aldri. Aldri nettlesere, `bare_program` eller `skjul`, og ikke i pause, når loggen er av eller rensingen ikke virker.
+- Personvern før alt: ingen skjermbilder sendes eller lagres (bare det lokale bildet «Husk dette vinduet» leser tekst fra, og det kastes med en gang), ingen tastetrykk; private nettleservinduer sendes aldri; adresser uten `?`/`#`; titler renses før sending; pause, «Glem siste 15 min»
   og «Vis det Jonas har sendt» finnes i alle tre.
 - `windows/*.ps1` lagres som UTF-8 **med BOM** (ellers viser Windows PowerShell 5.1 æøå feil) og må virke i PowerShell 5.1 (ingen `??`, `?:` eller andre 7-ting).
 - `browser/lib.js` er rene funksjoner uten nettleser-API (testes med Deno). `"incognito": "not_allowed"` i manifestet skal aldri fjernes.
@@ -16,5 +19,5 @@ Repoet er **offentlig**: ingen nøkler, adresser til private tjenester, elevnavn
 
 ## Test
 - `deno test test/` – utvidelsens hjelpefunksjoner.
-- `pwsh -File test/parse.ps1` – syntakssjekk av PowerShell-skriptene.
+- `pwsh -File test/parse.ps1` – syntakssjekk av PowerShell-skriptene. `test/ocr.ps1` prøver tekstgjenkjenningen (bare på Windows; hoppes over uten).
 - GitHub Actions (`.github/workflows/test.yml`) kjører Deno-testene, typesjekker Swift på macOS og sjekker PowerShell-skriptene i Windows PowerShell 5.1 på Windows.

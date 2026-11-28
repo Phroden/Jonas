@@ -2,21 +2,38 @@
 // cleanUrl, ruleHits og decide følger de samme funksjonene i Herah (api/skjerm.ts). Reglene og rensemønstrene kommer fra Herah
 // i svaret på hver sending («regler» og «rensing») – her finnes ingen egne kopier.
 (function (g) {
-  /** Mønstrene fra Herah ({ monster, erstatt }) gjort om til regulære uttrykk. Et mønster som ikke kan leses, hoppes over. */
-  let cacheKey = null, cache = [];
+  /**
+   * Mønstrene fra Herah ({ monster, erstatt }) gjort om til regulære uttrykk – eller null når de mangler eller ett av dem ikke kan
+   * brukes. Da sendes ingen titler (bare nettleserens navn) til mønstrene virker igjen: hellere for lite enn noe urenset.
+   */
+  let cacheKey = null, cache = null;
   function compile(patterns) {
     const key = JSON.stringify(patterns || []);
     if (key !== cacheKey) {
-      cache = (patterns || []).flatMap((p) => { try { return [[new RegExp(p.monster, "g"), p.erstatt]]; } catch { return []; } });
       cacheKey = key;
+      try {
+        cache = Array.isArray(patterns) && patterns.length ? patterns.map((p) => [new RegExp(p.monster, "g"), String(p.erstatt)]) : null;
+      } catch {
+        cache = null;
+      }
     }
     return cache;
   }
 
+  /** Virker rensemønstrene fra Herah? (popup-en sier fra når de ikke gjør det) */
+  function patternsOk(patterns) { return compile(patterns) !== null; }
+
+  /** Renset tekst, eller null når den ikke kan renses (da sendes den ikke) */
   function redact(s, patterns) {
-    let out = s;
-    for (const [re, rep] of compile(patterns)) out = out.replace(re, () => rep);
-    return out;
+    const list = compile(patterns);
+    if (!list) return null;
+    try {
+      let out = s;
+      for (const [re, rep] of list) out = out.replace(re, () => rep);
+      return out;
+    } catch {
+      return null;
+    }
   }
 
   /** Adressen uten spørring, fragment og innlogging. Bare http(s). */
@@ -59,7 +76,7 @@
     const keep = mode !== "bare_program";
     return {
       at: new Date(seg.start).toISOString(), until: new Date(end).toISOString(), app,
-      title: keep && seg.title ? redact(seg.title, patterns).slice(0, 300) : null,
+      title: keep && seg.title ? (redact(seg.title, patterns) ?? "").slice(0, 300) || null : null,
       url: keep ? seg.url : null,
     };
   }
@@ -71,5 +88,5 @@
     return "Nettleser";
   }
 
-  g.JonasLib = { redact, cleanUrl, ruleHits, decide, makeEntry, guessBrowser };
+  g.JonasLib = { redact, patternsOk, cleanUrl, ruleHits, decide, makeEntry, guessBrowser };
 })(globalThis);
