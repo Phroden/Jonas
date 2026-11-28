@@ -22,6 +22,13 @@ Virker på Windows 10 og 11, også på ARM (Snapdragon X). Bruker bare Windows P
 
 Når Jonas starter, kan et PowerShell-vindu blinke kort. Det er normalt.
 
+## Finn (venstreklikk på øyet)
+
+Et venstreklikk på øyet åpner **Finn**: et lite vindu nede til høyre der du søker i alt Jonas har logget (alle dagene loggen tar vare på) –
+programmer, titler, adresser og tekst du har husket. Det er en side i Herah (`#/jonas/finn`), åpnet som app-vindu i Vivaldi (der du er logget inn)
+eller Edge. Første gang i Edge må du logge inn i Herah. Søket bruker din vanlige innlogging – Jonas-nøkkelen på PC-en kan fortsatt bare sende.
+Høyreklikk gir menyen som før.
+
 ## Husk dette vinduet (Win+Shift+J)
 
 Trykk **Win+Shift+J** mens et vindu er foran, så leser Jonas teksten i vinduet med Windows' egen tekstgjenkjenning og sender den til Herah.
@@ -43,7 +50,7 @@ Klikk på meldingen etter Win+Shift+J (eller velg **Følg vinduet du husket sist
 sendes bare når den er endret. Følgingen stopper når vinduet lukkes, når du velger **Slutt å følge**, eller når du trykker **Glem siste 15 min**.
 Ett vindu om gangen, og bare så lenge Jonas kjører. Menyen viser hva som følges og når det sist ble lest.
 
-## Menyen (høyreklikk eller venstreklikk på øyet)
+## Menyen (høyreklikk på øyet)
 
 - Status: hva som logges nå, pause, eller hvorfor ingenting logges
 - **Pause 15 min / 1 time / til i morgen**, **Fortsett nå**

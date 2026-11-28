@@ -417,6 +417,7 @@ function Build-Menu {
   } elseif ($script:LastRemembered -and [JonasCapture]::IsWindow($script:LastRemembered.hwnd)) {
     Add-Item "Følg vinduet du husket sist ($($script:LastRemembered.app))" { Start-Follow } | Out-Null
   }
+  Add-Item 'Finn i alt Jonas har logget … (venstreklikk på øyet)' { Open-Finn } | Out-Null
   Add-Item 'Vis det Jonas har sendt …' { Show-Sent } | Out-Null
   Add-Item 'Åpne Jonas i Herah' { Start-Process ($script:Config.server.TrimEnd('/') + '/#/jonas') } | Out-Null
   Add-Item 'Koble til Herah …' { Show-Connect } | Out-Null
@@ -427,14 +428,33 @@ function Build-Menu {
 }
 $Menu.add_Opening({ param($sender, $e) Build-Menu; $e.Cancel = $false })
 $Tray.add_BalloonTipClicked({ if ($script:NoteAction -eq 'follow') { $script:NoteAction = $null; Start-Follow } })
-# Venstreklikk åpner også menyen
+# Venstreklikk åpner «Finn» (søk i alt Jonas har logget), høyreklikk menyen
 $Tray.add_MouseClick({
   param($sender, $e)
-  if ($e.Button -eq [System.Windows.Forms.MouseButtons]::Left) {
-    $m = $Tray.GetType().GetMethod('ShowContextMenu', [System.Reflection.BindingFlags]'Instance,NonPublic')
-    if ($m) { $m.Invoke($Tray, $null) }
-  }
+  if ($e.Button -eq [System.Windows.Forms.MouseButtons]::Left) { Open-Finn }
 })
+
+# «Finn» er en side i Herah (#/jonas/finn), åpnet som et lite app-vindu nede ved øyet – i Vivaldi hvis den finnes (der er du
+# logget inn i Herah), ellers i Edge, som alltid finnes i Windows. Søket bruker vanlig innlogging; Jonas-nøkkelen kan ikke lese noe.
+function Open-Finn {
+  try {
+    $url = $script:Config.server.TrimEnd('/') + '/#/jonas/finn'
+    $wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+    $w = 460; $h = 720
+    $x = [Math]::Max(0, $wa.Right - $w - 12); $y = [Math]::Max(0, $wa.Bottom - $h - 12)
+    $exe = @(
+      (Join-Path $env:LOCALAPPDATA 'Vivaldi\Application\vivaldi.exe'),
+      (Join-Path $env:ProgramFiles 'Vivaldi\Application\vivaldi.exe'),
+      (Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'),
+      (Join-Path $env:ProgramFiles 'Microsoft\Edge\Application\msedge.exe')
+    ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+    if ($exe) { Start-Process -FilePath $exe -ArgumentList "--app=$url", "--window-size=$w,$h", "--window-position=$x,$y" }
+    else { Start-Process $url }
+  } catch {
+    Write-JonasLog "Finn: $($_.Exception.Message)"
+    Show-Info 'Fikk ikke åpnet Finn. Prøv «Åpne Jonas i Herah» i menyen.'
+  }
+}
 
 function New-JonasShortcut([string]$path) {
   $sh = New-Object -ComObject WScript.Shell

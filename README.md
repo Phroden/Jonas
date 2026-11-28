@@ -12,6 +12,8 @@ Ingen skjermbilder, ingen tastetrykk. Tekst fra et vindu leses bare når du ber 
 
 På Windows bruker du både `windows/` og `browser/`. På Mac holder `mac/`.
 
+På Windows åpner et venstreklikk på øyet **Finn**: søk i alt Jonas har logget, i et lite Herah-vindu (med din vanlige innlogging i Herah).
+
 ## Slik kommer du i gang
 
 1. Lag en enhet i Herah under **Apper → Jonas → Legg til enhet**, og kopier nøkkelen (`fws_…`). Den vises bare én gang.
