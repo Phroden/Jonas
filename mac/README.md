@@ -7,9 +7,9 @@ og hente teksten på en side fra loggen med `les_side` når du spør om den (hen
 ## Installere
 
 1. Lag en enhet i Herah: **Apper → Jonas → Legg til enhet** (type Mac). Kopier nøkkelen (`fws_…`). Den vises bare én gang.
-2. Last ned denne mappen og kjør i Terminal:
+2. Last ned Jonas fra [github.com/Phroden/Jonas](https://github.com/Phroden/Jonas) (**Code → Download ZIP**), pakk ut, og kjør i Terminal:
    ```
-   bash mac/install.sh
+   cd ~/Downloads/Jonas-main && bash mac/install.sh
    ```
    Første gang ber macOS om å installere Command Line Tools. Kjør skriptet på nytt når det er ferdig.
 3. Appen åpner «Koble til Herah». Lim inn adressen (`https://herah.frodewerner.no`) og nøkkelen.
@@ -29,7 +29,7 @@ og hente teksten på en side fra loggen med `les_side` når du spør om den (hen
 
 ## Personvern
 
-- Passordbehandlere, bank/BankID/Vipps, offentlige tjenester og helse, skolesystemer med elevdata (Klassekart, Visma InSchool, Vigilo, itslearning,
+- Reglene kommer fra Herah, og ingenting registreres før Jonas har hentet dem første gang. Passordbehandlere, bank/BankID/Vipps, offentlige tjenester og helse, skolesystemer med elevdata (Klassekart, Visma InSchool, Vigilo, itslearning,
   Feide …) og Herah selv sendes aldri. Meldinger, e-post og Teams sendes bare som programnavn. Egne regler lager du i Herah. De gjelder både på Macen og i Herah,
   også for det som allerede er lagret.
 - Private vinduer i Vivaldi, Chrome, Edge og Brave sendes aldri. **Safari sier ikke fra om private vinduer.** Bruk pause der.

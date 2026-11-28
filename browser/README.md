@@ -8,7 +8,7 @@ Den brukes sammen med Jonas for Windows, som ikke ser adressene i nettleseren. P
 ## Installere
 
 1. Lag en enhet i Herah: **Apper → Jonas → Legg til enhet** (type **Nettleser**). Kopier nøkkelen.
-2. Last ned Herah-repoet som zip og pakk det ut. Utvidelsen er mappen `browser`. Legg den et sted den kan bli liggende (f.eks. i Dokumenter),
+2. Last ned Jonas fra [github.com/Phroden/Jonas](https://github.com/Phroden/Jonas) (**Code → Download ZIP**) og pakk det ut. Utvidelsen er mappen `browser`. Legg den et sted den kan bli liggende (f.eks. i Dokumenter),
    for nettleseren bruker mappen direkte.
 3. Åpne `vivaldi://extensions` (Chrome: `chrome://extensions`, Edge: `edge://extensions`) og slå på **Utviklermodus**.
 4. Trykk **Last inn upakket** og velg mappen `browser`.
@@ -22,7 +22,7 @@ Status, **Pause 15 min / 1 time**, **Glem siste 15 min**, **Vis det som er sendt
 
 - Bare fanen du ser på, bare når nettleseren er foran, og ikke etter 5 min uten aktivitet eller når skjermen er låst.
 - Reglene fra Herah gjelder (passord, bank, elevdata, Herah selv …), og titlene renses for e-post, telefon, fødselsnummer, konto- og kortnummer og nøkler.
-  Ingenting registreres før reglene er hentet første gang.
+  Reglene og rensemønstrene kommer fra Herah, og ingenting registreres før de er hentet første gang.
 - Startsider, innstillinger og filer fra disken sendes ikke – bare `http`/`https`.
 - Nøkkelen ligger i utvidelsens lager og kan bare sende til skjermloggen.
 

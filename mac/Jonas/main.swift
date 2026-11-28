@@ -5,7 +5,8 @@
 // Ingen skjermbilder, ingen tastetrykk, ingen tekst fra vinduene – bare program, tittel og adresse.
 //
 // Personvern på Macen også (før noe sendes):
-//   • Faste regler + egne regler fra Herah: passord, bank, elevdata og Herah selv sendes aldri, meldinger/e-post bare som programnavn.
+//   • Reglene og rensemønstrene fra Herah: passord, bank, elevdata og Herah selv sendes aldri, meldinger/e-post bare som programnavn.
+//     Ingenting registreres før Herah har sendt dem første gang.
 //   • Private vinduer i Vivaldi, Chrome, Edge og Brave sendes aldri. Safari sier ikke fra om private vinduer – bruk pause.
 //   • Ingenting registreres når du er borte (5 min uten mus/tastatur), skjermen er låst, i pause, eller loggen er av i Herah.
 //   • Adresser sendes uten ?spørring og #fragment. Nøkkelen ligger i nøkkelringen og kan bare sende (og glemme egne siste minutter).
@@ -45,19 +46,11 @@ enum Keychain {
   }
 }
 
-// MARK: - Regler (samme som BUILTIN i api/skjerm.ts – Herah sender sine regler, dette gjelder til første svar)
+// MARK: - Regler og rensing – kommer fra Herah i svaret på hver sending («regler» og «rensing»), så de finnes bare der.
+// Ingenting registreres før de er hentet første gang (de huskes mellom oppstarter).
 
 struct Rule: Codable { let match: String; let mode: String }
-
-func rules(_ mode: String, _ words: [String]) -> [Rule] { words.map { Rule(match: $0, mode: mode) } }
-let builtinRules: [Rule] =
-  rules("skjul", ["1password", "bitwarden", "keychain", "nøkkelring", "passwords", "passord", "dashlane", "lastpass", "proton pass", "pass.proton.me", "enpass", "keepass",
-                  "bank", "dnb.no", "nordea", "vipps", "klarna", "paypal", "nordnet", "kron.no", "lommebok", "wallet",
-                  "altinn.no", "skatteetaten.no", "nav.no", "helsenorge.no", "idporten.no", "norge.no", "lanekassen.no", "helse",
-                  "klassekart", "inschool", "vigilo", "itslearning", "feide", "skolearena", "showbie", "classroom.google.com", "udir.no", "visma",
-                  "herah.frodewerner.no", "data.frodewerner.no", "klassekart.frodewerner.no"]) +
-  rules("bare_program", ["mail", "outlook", "meldinger", "messages", "whatsapp", "signal", "messenger", "telegram", "teams", "slack", "discord", "facetime",
-                         "kontakter", "contacts", "onenote", "proton.me"])
+struct Redaction: Codable { let monster: String; let erstatt: String }
 
 func ruleHits(_ r: Rule, app: String, host: String) -> Bool {
   let m = r.match.lowercased(), a = app.lowercased()
@@ -75,23 +68,15 @@ func decide(_ list: [Rule], app: String, host: String) -> String? {
   return out
 }
 
-/// Samme rensing som `redact` i api/skjerm.ts (endre begge): fjernes på Macen før noe sendes, og på serveren igjen.
-let redactionPatterns: [(String, String)] = [
-  (#"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"#, "[e-post]"),
-  (#"\b(?:sk|pk|rk|fw|fws|fwo|ghp|gho|ghs|github_pat|xox[abpr]|AKIA)[-_][A-Za-z0-9_-]{12,}"#, "[nøkkel]"),
-  (#"[A-Za-z0-9_\-+/=]{40,}"#, "[nøkkel]"),
-  (#"\b\d{4}[ .]\d{2}[ .]\d{5}\b"#, "[kontonummer]"),
-  (#"\b[0-7]\d[01]\d{3}[ ]?\d{5}\b"#, "[fødselsnummer]"),
-  (#"\b(?:\d[ -]?){12,18}\d\b"#, "[kortnummer]"),
-  (#"(?:\+47[ ]?)?\b[2-9]\d{2}[ ]?\d{2}[ ]?\d{3}\b"#, "[telefon]"),
-  (#"(?:\+47[ ]?)?\b[2-9]\d[ ]\d{2}[ ]\d{2}[ ]\d{2}\b"#, "[telefon]"),
-]
-let redactions: [(NSRegularExpression, String)] = redactionPatterns.compactMap { p in
-  guard let re = try? NSRegularExpression(pattern: p.0) else { return nil }
-  return (re, p.1)
+/// Gjør mønstrene fra Herah om til regulære uttrykk. Et mønster som ikke kan leses, hoppes over (Herah renser uansett én gang til).
+func compileRedactions(_ list: [Redaction]) -> [(NSRegularExpression, String)] {
+  list.compactMap { r in
+    guard let re = try? NSRegularExpression(pattern: r.monster) else { return nil }
+    return (re, NSRegularExpression.escapedTemplate(for: r.erstatt))
+  }
 }
 
-func redact(_ s: String) -> String {
+func redact(_ s: String, _ redactions: [(NSRegularExpression, String)]) -> String {
   var out = s
   for (re, template) in redactions {
     out = re.stringByReplacingMatches(in: out, range: NSRange(out.startIndex..., in: out), withTemplate: template)
@@ -111,7 +96,7 @@ func cleanURL(_ raw: String) -> (url: String, host: String)? {
 
 struct Snap: Equatable { var app: String; var bundle: String; var title: String?; var url: String?; var host: String; var isPrivate: Bool }
 struct Entry: Codable { var at: String; var until: String; var app: String; var title: String?; var url: String? }
-struct Reply: Decodable { let aktiv: Bool; let regler: [Rule]? }
+struct Reply: Decodable { let aktiv: Bool; let regler: [Rule]?; let rensing: [Redaction]? }
 struct ErrorReply: Decodable { let error: String }
 
 func chromium(_ id: String) -> String {
@@ -167,6 +152,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
   var current: (snap: Snap, start: Date)?
   var queue: [Entry] = []
   var serverRules: [Rule] = []
+  var redactions: [(NSRegularExpression, String)] = []
   var pausedUntil: Date?
   var serverActive = true
   var locked = false
@@ -180,7 +166,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
   let maxSent = 200
 
   var allRules: [Rule] {
-    var list = builtinRules + serverRules
+    var list = serverRules
     if let h = serverURL?.host?.lowercased() { list.append(Rule(match: h, mode: "skjul")) }
     return list
   }
@@ -195,6 +181,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
   func applicationDidFinishLaunching(_ n: Notification) {
     NSApp.setActivationPolicy(.accessory)
     if let d = defaults.data(forKey: "rules"), let r = try? JSONDecoder().decode([Rule].self, from: d) { serverRules = r }
+    if let d = defaults.data(forKey: "rensing"), let r = try? JSONDecoder().decode([Redaction].self, from: d) { redactions = compileRedactions(r) }
     if let d = try? Data(contentsOf: queueFile), let q = try? JSONDecoder().decode([Entry].self, from: d) { queue = q }
     menu.delegate = self
     item.menu = menu
@@ -234,7 +221,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let now = Date()
     if let p = pausedUntil, p <= now { pausedUntil = nil }
     updateIcon()
-    guard token != nil, serverActive, !isPaused, !locked else { closeSegment(end: now); return }
+    guard token != nil, !serverRules.isEmpty, serverActive, !isPaused, !locked else { closeSegment(end: now); return }
     let kinds: [CGEventType] = [.mouseMoved, .keyDown, .leftMouseDown, .rightMouseDown, .scrollWheel, .leftMouseDragged]
     let idle = kinds.map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) }.min() ?? 0
     if idle > idleLimit { closeSegment(end: now.addingTimeInterval(-idle)); return }
@@ -276,7 +263,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if mode == "skjul" { skipped[s.host.isEmpty ? s.app : "\(s.app) – \(s.host)", default: 0] += 1; return }
     let keep = mode != "bare_program"
     queue.append(Entry(at: iso.string(from: c.start), until: iso.string(from: stop), app: s.app,
-                       title: keep ? s.title.map(redact) : nil, url: keep ? s.url : nil))
+                       title: keep ? s.title.map { redact($0, redactions) } : nil, url: keep ? s.url : nil))
     if queue.count > maxQueue { queue.removeFirst(queue.count - maxQueue) }
   }
 
@@ -324,6 +311,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self.serverRules = regler
             if let d = try? JSONEncoder().encode(regler) { defaults.set(d, forKey: "rules") }
           }
+          if let rensing = r.rensing {
+            self.redactions = compileRedactions(rensing)
+            if let d = try? JSONEncoder().encode(rensing) { defaults.set(d, forKey: "rensing") }
+          }
           if !batch.isEmpty { self.lastSent = Date() }
           self.problem = nil
           if self.queue.count > 0 && batch.count == 500 { self.flush(force: true) }
@@ -342,7 +333,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
   // MARK: Menyen
 
   func updateIcon() {
-    let on = token != nil && serverActive && !isPaused && problem == nil
+    let on = token != nil && !serverRules.isEmpty && serverActive && !isPaused && problem == nil
     let img = NSImage(systemSymbolName: on ? "eye" : "eye.slash", accessibilityDescription: on ? "Jonas logger" : "Jonas logger ikke")
     img?.isTemplate = true
     item.button?.image = img
@@ -359,6 +350,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
       return Calendar.current.isDateInToday(p) ? "Pause til kl. \(hhmm(p))" : "Pause til i morgen kl. \(hhmm(p))"
     }
     if !serverActive { return "Skjermloggen er av i Herah" }
+    if serverRules.isEmpty { return "Venter på svar fra Herah …" }
     if locked { return "Venter – skjermen er låst" }
     if let c = current { return "Logger: \(c.snap.app)" }
     return "Logger (venter på aktivitet)"

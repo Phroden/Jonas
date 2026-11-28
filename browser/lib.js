@@ -1,17 +1,22 @@
 // Jonas for nettleseren – rene hjelpefunksjoner (ingen nettleser-API-er), brukt av background.js og popup.js.
-// redact, cleanUrl, ruleHits og decide er kopier av de samme funksjonene i api/skjerm.ts – endre begge.
-// test/jonas_kopier_test.ts sjekker at rensemønstrene er like i Herah, Mac-appen, Windows-appen og her.
+// cleanUrl, ruleHits og decide følger de samme funksjonene i Herah (api/skjerm.ts). Reglene og rensemønstrene kommer fra Herah
+// i svaret på hver sending («regler» og «rensing») – her finnes ingen egne kopier.
 (function (g) {
-  function redact(s) {
-    return s
-      .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[e-post]")
-      .replace(/\b(?:sk|pk|rk|fw|fws|fwo|ghp|gho|ghs|github_pat|xox[abpr]|AKIA)[-_][A-Za-z0-9_-]{12,}/g, "[nøkkel]")
-      .replace(/[A-Za-z0-9_\-+/=]{40,}/g, "[nøkkel]")
-      .replace(/\b\d{4}[ .]\d{2}[ .]\d{5}\b/g, "[kontonummer]")
-      .replace(/\b[0-7]\d[01]\d{3}[ ]?\d{5}\b/g, "[fødselsnummer]")
-      .replace(/\b(?:\d[ -]?){12,18}\d\b/g, "[kortnummer]")
-      .replace(/(?:\+47[ ]?)?\b[2-9]\d{2}[ ]?\d{2}[ ]?\d{3}\b/g, "[telefon]")
-      .replace(/(?:\+47[ ]?)?\b[2-9]\d[ ]\d{2}[ ]\d{2}[ ]\d{2}\b/g, "[telefon]");
+  /** Mønstrene fra Herah ({ monster, erstatt }) gjort om til regulære uttrykk. Et mønster som ikke kan leses, hoppes over. */
+  let cacheKey = null, cache = [];
+  function compile(patterns) {
+    const key = JSON.stringify(patterns || []);
+    if (key !== cacheKey) {
+      cache = (patterns || []).flatMap((p) => { try { return [[new RegExp(p.monster, "g"), p.erstatt]]; } catch { return []; } });
+      cacheKey = key;
+    }
+    return cache;
+  }
+
+  function redact(s, patterns) {
+    let out = s;
+    for (const [re, rep] of compile(patterns)) out = out.replace(re, () => rep);
+    return out;
   }
 
   /** Adressen uten spørring, fragment og innlogging. Bare http(s). */
@@ -45,7 +50,7 @@
   }
 
   /** Lager oppføringen som sendes, eller null når den ikke skal sendes (for kort, eller skjult av reglene) */
-  function makeEntry(seg, endMs, app, rules, minMs) {
+  function makeEntry(seg, endMs, app, rules, minMs, patterns) {
     if (!seg) return null;
     const end = Math.max(seg.start, Math.min(endMs, Date.now()));
     if (end - seg.start < minMs) return null;
@@ -54,7 +59,7 @@
     const keep = mode !== "bare_program";
     return {
       at: new Date(seg.start).toISOString(), until: new Date(end).toISOString(), app,
-      title: keep && seg.title ? redact(seg.title).slice(0, 300) : null,
+      title: keep && seg.title ? redact(seg.title, patterns).slice(0, 300) : null,
       url: keep ? seg.url : null,
     };
   }

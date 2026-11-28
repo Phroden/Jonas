@@ -11,7 +11,7 @@ Virker på Windows 10 og 11, også på ARM (Snapdragon X). Bruker bare Windows P
 ## Installere
 
 1. Lag en enhet i Herah: **Apper → Jonas → Legg til enhet** (type **Windows**). Kopier nøkkelen (`fws_…`). Den vises bare én gang.
-2. Last ned Herah-repoet som zip fra GitHub (**Code → Download ZIP**) og pakk det ut.
+2. Last ned Jonas fra [github.com/Phroden/Jonas](https://github.com/Phroden/Jonas) (**Code → Download ZIP**) og pakk det ut.
 3. Åpne mappen `windows`, høyreklikk på `install.ps1` og velg **Kjør med PowerShell**.
    Spør Windows om du vil kjøre skriptet, svar ja. Det trengs ikke administrator.
 4. Jonas åpner **Koble Jonas til Herah**. Lim inn adressen (`https://herah.frodewerner.no`) og nøkkelen.
@@ -32,7 +32,7 @@ Når Jonas starter, kan et PowerShell-vindu blinke kort. Det er normalt.
 ## Personvern
 
 - Reglene fra Herah gjelder: passordbehandlere og bank sendes aldri, Teams, Outlook og meldinger bare som programnavn. Egne regler lager du i Herah.
-  Ingenting registreres før Jonas har hentet reglene første gang.
+  Ingenting registreres før Jonas har hentet reglene og rensemønstrene fra Herah første gang.
 - Titlene renses for e-post, telefon, fødselsnummer, konto- og kortnummer og nøkler før de sendes, og Herah gjør det samme én gang til.
 - Ingenting registreres når du er borte (5 min uten mus/tastatur), når skjermen er låst, i pause, eller når loggen er av i Herah.
 - Nøkkelen er kryptert for Windows-brukeren din i `%APPDATA%\Jonas\config.json`. Det som ikke er sendt når du avslutter, ligger i `%APPDATA%\Jonas\queue.json`.

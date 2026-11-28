@@ -5,7 +5,7 @@
 //   • Kjører aldri i private vinduer (manifest: "incognito": "not_allowed").
 //   • Ingenting registreres før Herah har sendt reglene, mens loggen er av i Herah, i pause, når nettleseren ikke er
 //     foran, eller etter 5 min uten aktivitet / låst skjerm.
-//   • Reglene fra Herah (passord, bank, elevdata, Herah selv …) gjelder her også, og titlene renses før sending.
+//   • Reglene og rensemønstrene fra Herah (passord, bank, elevdata, Herah selv …) gjelder her også, og titlene renses før sending.
 //   • De siste 200 som er sendt, ligger bare i utvidelsen («Vis det som er sendt» i popup-en).
 importScripts("lib.js");
 const { cleanUrl, makeEntry } = globalThis.JonasLib;
@@ -33,8 +33,8 @@ chrome.idle.setDetectionInterval(IDLE_SECONDS);
 chrome.alarms.create("jonas", { periodInMinutes: 1 });
 
 async function config() {
-  const c = await chrome.storage.local.get(["server", "token", "app", "rules", "active", "paused_until"]);
-  return { server: c.server || "", token: c.token || "", app: c.app || "Nettleser", rules: c.rules || null, active: c.active !== false, pausedUntil: c.paused_until || 0 };
+  const c = await chrome.storage.local.get(["server", "token", "app", "rules", "rensing", "active", "paused_until"]);
+  return { server: c.server || "", token: c.token || "", app: c.app || "Nettleser", rules: c.rules || null, rensing: c.rensing || [], active: c.active !== false, pausedUntil: c.paused_until || 0 };
 }
 
 /** Fanen du ser på nå, eller null når ingenting skal registreres */
@@ -55,7 +55,7 @@ async function closeSegment(endMs) {
   if (!cur) return;
   await session.set({ current: null });
   const c = await config();
-  const entry = makeEntry(cur, endMs, c.app, c.rules || [], MIN_SEGMENT_MS);
+  const entry = makeEntry(cur, endMs, c.app, c.rules || [], MIN_SEGMENT_MS, c.rensing);
   if (!entry) return;
   const queue = await local.get("queue", []);
   queue.push(entry);
@@ -105,7 +105,7 @@ async function flush(force) {
     const sent = (await local.get("sent", [])).concat(batch).slice(-MAX_SENT);
     await local.set({
       queue: now.slice(batch.length), sent, active: r.data.aktiv !== false,
-      rules: Array.isArray(r.data.regler) ? r.data.regler : c.rules, problem: null,
+      rules: Array.isArray(r.data.regler) ? r.data.regler : c.rules, rensing: Array.isArray(r.data.rensing) ? r.data.rensing : c.rensing, problem: null,
       ...(batch.length ? { last_sent: Date.now() } : {}),
     });
     if (now.length > batch.length && batch.length === 500) await flush(true);
@@ -151,7 +151,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     }
     if (msg.type === "disconnect") {
       await closeSegment(Date.now());
-      await chrome.storage.local.remove(["token", "queue", "sent", "rules", "problem", "last_sent"]);
+      await chrome.storage.local.remove(["token", "queue", "sent", "rules", "rensing", "problem", "last_sent"]);
       return { ok: true };
     }
     if (msg.type === "pause") {

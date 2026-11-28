@@ -1,0 +1,26 @@
+name: Test
+on:
+  push:
+  pull_request:
+jobs:
+  utvidelsen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno test --allow-read test/
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Typesjekk Swift (som install.sh bygger den)
+        run: xcrun swiftc -typecheck -swift-version 5 -target "$(uname -m)-apple-macos13.0" mac/Jonas/main.swift
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sjekk PowerShell-skriptene i Windows PowerShell 5.1
+        shell: powershell
+        run: ./test/parse.ps1

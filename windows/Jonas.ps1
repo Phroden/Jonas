@@ -7,7 +7,7 @@
 #
 # Personvern (før noe sendes):
 #   • Reglene fra Herah (passord, bank, elevdata, Herah selv …) – ingenting registreres før de er hentet første gang.
-#   • Titlene renses for e-post, telefon, fødselsnummer, konto- og kortnummer og nøkler (samme mønstre som redact i api/skjerm.ts).
+#   • Titlene renses for e-post, telefon, fødselsnummer, konto- og kortnummer og nøkler (mønstrene kommer fra Herah).
 #   • Ingenting registreres når du er borte (5 min uten mus/tastatur), skjermen er låst, i pause, eller loggen er av i Herah.
 #   • Nøkkelen er kryptert for Windows-brukeren din (DPAPI) i %APPDATA%\Jonas\config.json, og kan bare sende.
 #
@@ -68,17 +68,15 @@ $MinSegment = 10      # kortere enn 10 s sendes ikke
 $Browsers = @('vivaldi', 'chrome', 'msedge', 'brave', 'firefox', 'opera', 'arc', 'iexplore', 'chromium', 'librewolf', 'waterfox', 'thorium')
 $SkipProcs = @('LockApp', 'LogonUI', 'SearchHost', 'SearchApp', 'StartMenuExperienceHost', 'ShellExperienceHost', 'ScreenClippingHost', 'ShellHost')
 
-# Samme rensing som redact i api/skjerm.ts (endre alle: test/jonas_kopier_test.ts sjekker)
-$script:Redactions = @(
-  @('[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', '[e-post]'),
-  @('\b(?:sk|pk|rk|fw|fws|fwo|ghp|gho|ghs|github_pat|xox[abpr]|AKIA)[-_][A-Za-z0-9_-]{12,}', '[nøkkel]'),
-  @('[A-Za-z0-9_\-+/=]{40,}', '[nøkkel]'),
-  @('\b\d{4}[ .]\d{2}[ .]\d{5}\b', '[kontonummer]'),
-  @('\b[0-7]\d[01]\d{3}[ ]?\d{5}\b', '[fødselsnummer]'),
-  @('\b(?:\d[ -]?){12,18}\d\b', '[kortnummer]'),
-  @('(?:\+47[ ]?)?\b[2-9]\d{2}[ ]?\d{2}[ ]?\d{3}\b', '[telefon]'),
-  @('(?:\+47[ ]?)?\b[2-9]\d[ ]\d{2}[ ]\d{2}[ ]\d{2}\b', '[telefon]')
-) | ForEach-Object { , @([regex]::new($_[0]), $_[1]) }
+# Rensemønstrene kommer fra Herah («rensing» i svaret), og huskes i config.json. Et mønster som ikke kan leses, hoppes over.
+function Update-Redactions {
+  $list = New-Object System.Collections.ArrayList
+  foreach ($r in @($script:Config.rensing)) {
+    if (-not $r) { continue }
+    try { [void]$list.Add(@([regex]::new([string]$r.monster), ([string]$r.erstatt).Replace('$', '$$'))) } catch { }
+  }
+  $script:Redactions = $list
+}
 
 function Remove-Sensitive([string]$s) {
   foreach ($r in $script:Redactions) { $s = $r[0].Replace($s, $r[1]) }
@@ -92,11 +90,11 @@ function Unprotect-Text([string]$t) {
 }
 
 function Read-Config {
-  $c = @{ server = 'https://herah.frodewerner.no'; token = ''; rules = $null }
+  $c = @{ server = 'https://herah.frodewerner.no'; token = ''; rules = $null; rensing = $null }
   if (Test-Path $ConfigFile) {
     try {
       $j = Get-Content -Path $ConfigFile -Raw -Encoding UTF8 | ConvertFrom-Json
-      foreach ($k in 'server', 'token', 'rules') { if ($null -ne $j.$k) { $c[$k] = $j.$k } }
+      foreach ($k in 'server', 'token', 'rules', 'rensing') { if ($null -ne $j.$k) { $c[$k] = $j.$k } }
     } catch { }
   }
   return $c
@@ -112,6 +110,8 @@ function Save-Queue {
 
 $script:Config = Read-Config
 $script:Token = Unprotect-Text $script:Config.token
+$script:Redactions = @()
+Update-Redactions
 $script:Queue = New-Object System.Collections.ArrayList
 $script:Sent = New-Object System.Collections.ArrayList
 $script:Skipped = @{}
@@ -233,7 +233,9 @@ function Invoke-Flush([bool]$force) {
       $script:LastSent = Get-Date
     }
     $script:Active = [bool]$data.aktiv
-    if ($null -ne $data.regler) { $script:Config.rules = @($data.regler); Save-Config }
+    if ($null -ne $data.regler) { $script:Config.rules = @($data.regler) }
+    if ($null -ne $data.rensing) { $script:Config.rensing = @($data.rensing); Update-Redactions }
+    if ($null -ne $data.regler -or $null -ne $data.rensing) { Save-Config }
     $script:Problem = $null
   } catch {
     $code = 0
