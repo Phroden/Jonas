@@ -34,6 +34,14 @@ Da kan Claude svare på spørsmål om det du så, også etter at vinduet er lukk
 - En melding nede til høyre sier hva som skjedde («Husket teksten i Word (1 234 tegn)», eller hvorfor ikke).
 - Teksten vises på Jonas-siden i Herah under «Tekst fra skjermen», og i «Vis det Jonas har sendt».
 - Trenger språkpakke med tekstgjenkjenning (norsk og engelsk har det). Mangler den, sier Jonas fra.
+- Jonas leser det som **vises** i vinduet – ikke hele dokumentet. Vil du ha mer med, bla og trykk igjen.
+
+### Følg dette vinduet
+
+Klikk på meldingen etter Win+Shift+J (eller velg **Følg vinduet du husket sist** i menyen), så følger Jonas vinduet: det leses på nytt
+**hvert 10. minutt**, men bare mens akkurat det vinduet med samme tittel (altså samme dokument) er foran og du jobber i det, og teksten
+sendes bare når den er endret. Følgingen stopper når vinduet lukkes, når du velger **Slutt å følge**, eller når du trykker **Glem siste 15 min**.
+Ett vindu om gangen, og bare så lenge Jonas kjører. Menyen viser hva som følges og når det sist ble lest.
 
 ## Menyen (høyreklikk eller venstreklikk på øyet)
 

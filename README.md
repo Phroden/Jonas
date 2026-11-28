@@ -7,7 +7,7 @@ Ingen skjermbilder, ingen tastetrykk. Tekst fra et vindu leses bare når du ber 
 | Mappe | For | Hva den sender |
 | --- | --- | --- |
 | [`mac/`](mac/README.md) | Mac (macOS 13+) | Program, vindustittel og adressen i nettleseren |
-| [`windows/`](windows/README.md) | Windows 10/11, også ARM (Snapdragon) | Program og vindustittel (ikke nettleseren), og teksten i vinduet når du trykker Win+Shift+J |
+| [`windows/`](windows/README.md) | Windows 10/11, også ARM (Snapdragon) | Program og vindustittel (ikke nettleseren), og teksten i vinduet når du trykker Win+Shift+J (eller følger det) |
 | [`browser/`](browser/README.md) | Vivaldi, Chrome, Edge, Brave | Adressen og tittelen på fanen du ser på – aldri i private vinduer |
 
 På Windows bruker du både `windows/` og `browser/`. På Mac holder `mac/`.
