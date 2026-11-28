@@ -68,15 +68,21 @@ func decide(_ list: [Rule], app: String, host: String) -> String? {
   return out
 }
 
-/// Gjør mønstrene fra Herah om til regulære uttrykk. Et mønster som ikke kan leses, hoppes over (Herah renser uansett én gang til).
-func compileRedactions(_ list: [Redaction]) -> [(NSRegularExpression, String)] {
-  list.compactMap { r in
+/// Gjør mønstrene fra Herah om til regulære uttrykk – eller nil når de mangler eller ett av dem ikke kan brukes.
+/// Da sendes ingen titler (bare programnavn) til mønstrene virker igjen: hellere for lite enn noe urenset.
+func compileRedactions(_ list: [Redaction]) -> [(NSRegularExpression, String)]? {
+  if list.isEmpty { return nil }
+  var out: [(NSRegularExpression, String)] = []
+  for r in list {
     guard let re = try? NSRegularExpression(pattern: r.monster) else { return nil }
-    return (re, NSRegularExpression.escapedTemplate(for: r.erstatt))
+    out.append((re, NSRegularExpression.escapedTemplate(for: r.erstatt)))
   }
+  return out
 }
 
-func redact(_ s: String, _ redactions: [(NSRegularExpression, String)]) -> String {
+/// Renset tekst, eller nil når den ikke kan renses (da sendes den ikke)
+func redact(_ s: String, _ redactions: [(NSRegularExpression, String)]?) -> String? {
+  guard let redactions else { return nil }
   var out = s
   for (re, template) in redactions {
     out = re.stringByReplacingMatches(in: out, range: NSRange(out.startIndex..., in: out), withTemplate: template)
@@ -152,7 +158,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
   var current: (snap: Snap, start: Date)?
   var queue: [Entry] = []
   var serverRules: [Rule] = []
-  var redactions: [(NSRegularExpression, String)] = []
+  var redactions: [(NSRegularExpression, String)]? = nil
   var pausedUntil: Date?
   var serverActive = true
   var locked = false
@@ -263,7 +269,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if mode == "skjul" { skipped[s.host.isEmpty ? s.app : "\(s.app) – \(s.host)", default: 0] += 1; return }
     let keep = mode != "bare_program"
     queue.append(Entry(at: iso.string(from: c.start), until: iso.string(from: stop), app: s.app,
-                       title: keep ? s.title.map { redact($0, redactions) } : nil, url: keep ? s.url : nil))
+                       title: keep ? s.title.flatMap { redact($0, redactions) } : nil, url: keep ? s.url : nil))
     if queue.count > maxQueue { queue.removeFirst(queue.count - maxQueue) }
   }
 
@@ -351,6 +357,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     if !serverActive { return "Skjermloggen er av i Herah" }
     if serverRules.isEmpty { return "Venter på svar fra Herah …" }
+    if redactions == nil { return "Logger bare programnavn – rensingen fra Herah virker ikke" }
     if locked { return "Venter – skjermen er låst" }
     if let c = current { return "Logger: \(c.snap.app)" }
     return "Logger (venter på aktivitet)"

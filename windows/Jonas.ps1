@@ -76,6 +76,56 @@ public static class JonasWin {
 }
 '@
 
+# Hurtigtast (RegisterHotKey) og bilde av vinduet foran (til «Husk dette vinduet»)
+Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public class JonasHotkey : System.Windows.Forms.NativeWindow, IDisposable {
+  [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h, int id, uint mods, uint vk);
+  [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h, int id);
+  public event EventHandler Pressed;
+  public bool Registered;
+  public JonasHotkey(uint mods, uint vk) {
+    CreateHandle(new System.Windows.Forms.CreateParams());
+    Registered = RegisterHotKey(Handle, 1, mods | 0x4000, vk);  // 0x4000 = MOD_NOREPEAT
+  }
+  protected override void WndProc(ref System.Windows.Forms.Message m) {
+    if (m.Msg == 0x0312 && Pressed != null) Pressed(this, EventArgs.Empty);  // WM_HOTKEY
+    base.WndProc(ref m);
+  }
+  public void Dispose() { if (Registered) UnregisterHotKey(Handle, 1); DestroyHandle(); }
+}
+public static class JonasCapture {
+  [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+  [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attr, out RECT r, int size);
+  [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr ctx);
+  // Bildet av vinduet foran i full oppløsning (DPI-bevisst bare mens bildet tas), eller null
+  [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
+  public static IntPtr ForegroundHandle() { return GetForegroundWindow(); }
+  public static System.Drawing.Bitmap Foreground(out uint pid, out IntPtr hwnd) {
+    IntPtr h = GetForegroundWindow();
+    hwnd = h;
+    GetWindowThreadProcessId(h, out pid);
+    if (h == IntPtr.Zero || IsIconic(h)) return null;
+    IntPtr old = IntPtr.Zero;
+    try { old = SetThreadDpiAwarenessContext(new IntPtr(-4)); } catch { }  // PER_MONITOR_AWARE_V2
+    try {
+      RECT r;
+      if (DwmGetWindowAttribute(h, 9, out r, Marshal.SizeOf(typeof(RECT))) != 0) GetWindowRect(h, out r);  // 9 = EXTENDED_FRAME_BOUNDS
+      int w = Math.Min(r.Right - r.Left, 8000), ht = Math.Min(r.Bottom - r.Top, 8000);
+      if (w < 40 || ht < 40) return null;
+      var bmp = new System.Drawing.Bitmap(w, ht);
+      using (var g = System.Drawing.Graphics.FromImage(bmp)) g.CopyFromScreen(r.Left, r.Top, 0, 0, new System.Drawing.Size(w, ht));
+      return bmp;
+    } finally { if (old != IntPtr.Zero) SetThreadDpiAwarenessContext(old); }
+  }
+}
+'@
+
 # ---------------------------------------------------------------------------
 # Innstillinger
 # ---------------------------------------------------------------------------
@@ -88,18 +138,26 @@ $MinSegment = 10      # kortere enn 10 s sendes ikke
 $Browsers = @('vivaldi', 'chrome', 'msedge', 'brave', 'firefox', 'opera', 'arc', 'iexplore', 'chromium', 'librewolf', 'waterfox', 'thorium')
 $SkipProcs = @('LockApp', 'LogonUI', 'SearchHost', 'SearchApp', 'StartMenuExperienceHost', 'ShellExperienceHost', 'ScreenClippingHost', 'ShellHost')
 
-# Rensemønstrene kommer fra Herah («rensing» i svaret), og huskes i config.json. Et mønster som ikke kan leses, hoppes over.
+# Rensemønstrene kommer fra Herah («rensing» i svaret), og huskes i config.json. Kan ett av dem ikke brukes (eller mangler de),
+# sendes ingen titler eller tekst – bare programnavn – til mønstrene virker igjen. Strengere med vilje: hellere for lite enn noe urenset.
 function Update-Redactions {
   $list = New-Object System.Collections.ArrayList
+  $want = 0
   foreach ($r in @($script:Config.rensing)) {
     if (-not $r) { continue }
+    $want++
     try { [void]$list.Add(@([regex]::new([string]$r.monster), ([string]$r.erstatt).Replace('$', '$$'))) } catch { }
   }
   $script:Redactions = $list
+  $wasOk = $script:RedactionsOk
+  $script:RedactionsOk = ($want -gt 0 -and $list.Count -eq $want)
+  if ($want -gt 0 -and -not $script:RedactionsOk -and $wasOk -ne $false) { Write-JonasLog "Rensing: $($want - $list.Count) av $want mønstre fra Herah kan ikke brukes – sender bare programnavn" }
 }
 
+# Renset tekst, eller $null når den ikke kan renses (da sendes den ikke)
 function Remove-Sensitive([string]$s) {
-  foreach ($r in $script:Redactions) { $s = $r[0].Replace($s, $r[1]) }
+  if (-not $script:RedactionsOk) { return $null }
+  try { foreach ($r in $script:Redactions) { $s = $r[0].Replace($s, $r[1]) } } catch { Write-JonasLog 'Rensing feilet – teksten sendes ikke'; return $null }
   return $s
 }
 
@@ -131,6 +189,7 @@ function Save-Queue {
 $script:Config = Read-Config
 $script:Token = Unprotect-Text $script:Config.token
 $script:Redactions = @()
+$script:RedactionsOk = $null
 Update-Redactions
 $script:Queue = New-Object System.Collections.ArrayList
 $script:Sent = New-Object System.Collections.ArrayList
@@ -167,6 +226,17 @@ function Get-Mode([string]$app) {
 # ---------------------------------------------------------------------------
 # Det som er foran
 # ---------------------------------------------------------------------------
+function Get-AppName([uint32]$procId, $p, [string]$title) {
+  $app = $null
+  $path = [JonasWin]::ImagePath($procId)
+  if ($path) { try { $app = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($path).FileDescription } catch { } }
+  if (-not $app) { try { $app = $p.MainModule.FileVersionInfo.FileDescription } catch { } }
+  if (-not $app) { $app = $p.ProcessName }
+  if ($p.ProcessName -eq 'ApplicationFrameHost' -and $title) { $app = ($title -split ' [-–—] ')[-1] }  # apper fra Microsoft Store
+  $app = $app.Trim(); if ($app.Length -gt 100) { $app = $app.Substring(0, 100) }
+  return $app
+}
+
 function Get-Snapshot {
   $procId = [JonasWin]::ForegroundPid()
   if ($procId -eq 0 -or $procId -eq $PID) { return $null }
@@ -177,13 +247,7 @@ function Get-Snapshot {
   if ($Browsers -contains $name.ToLower()) { return $null }   # adressene kommer fra nettleserutvidelsen
   $title = ([JonasWin]::ForegroundTitle()).Trim()
   if ($name -eq 'explorer' -and -not $title) { return $null }  # skrivebordet
-  $app = $null
-  $path = [JonasWin]::ImagePath([uint32]$procId)
-  if ($path) { try { $app = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($path).FileDescription } catch { } }
-  if (-not $app) { try { $app = $p.MainModule.FileVersionInfo.FileDescription } catch { } }
-  if (-not $app) { $app = $name }
-  if ($name -eq 'ApplicationFrameHost' -and $title) { $app = ($title -split ' [-–—] ')[-1] }  # apper fra Microsoft Store
-  $app = $app.Trim(); if ($app.Length -gt 100) { $app = $app.Substring(0, 100) }
+  $app = Get-AppName $procId $p $title
   # Programmer som aldri skal lagres: ikke ta vare på tittelen en gang
   if ((Get-Mode $app) -eq 'skjul') { $title = '' }
   if ($title.Length -gt 300) { $title = $title.Substring(0, 300) }
@@ -300,8 +364,10 @@ function Get-StatusText {
   }
   if (-not $script:Active) { return 'Skjermloggen er av i Herah' }
   if ($null -eq $script:Config.rules) { return 'Venter på svar fra Herah …' }
-  if ($script:Current) { return 'Logger: ' + $script:Current.app }
-  return 'Logger (venter på aktivitet)'
+  $only = ''
+  if (-not $script:RedactionsOk) { $only = ' (bare programnavn – rensingen virker ikke)' }
+  if ($script:Current) { return 'Logger: ' + $script:Current.app + $only }
+  return 'Logger (venter på aktivitet)' + $only
 }
 
 function Update-Icon {
@@ -339,6 +405,19 @@ function Build-Menu {
   }
   Add-Item 'Glem siste 15 min' { Invoke-Forget } | Out-Null
   Add-Separator
+  if ($script:Hotkey -and $script:Hotkey.Registered) {
+    Add-Item "Husk dette vinduet: trykk $($script:HotkeyName) mens vinduet er foran" { Show-Info "Trykk $($script:HotkeyName) mens vinduet du vil huske, er foran. Jonas leser teksten i vinduet med Windows' egen tekstgjenkjenning, renser den og sender den til Herah. Bildet lagres ikke. Nettlesere, meldinger og e-post leses aldri.`n`nKlikk på meldingen etterpå (eller velg «Følg» her) for å følge vinduet: da leses det på nytt hvert 10. minutt mens du jobber i det." } | Out-Null
+  } else {
+    Add-Item 'Husk dette vinduet: hurtigtasten er opptatt av et annet program' $null | Out-Null
+  }
+  if ($script:Follow) {
+    $t = $script:Follow.title; if ($t.Length -gt 40) { $t = $t.Substring(0, 40) + '…' }
+    Add-Item ("Følger: $($script:Follow.app) – $t (sist lest kl. " + $script:Follow.last.ToString('HH:mm') + ')') $null | Out-Null
+    Add-Item 'Slutt å følge' { Stop-Follow 'Sluttet å følge vinduet.' } | Out-Null
+  } elseif ($script:LastRemembered -and [JonasCapture]::IsWindow($script:LastRemembered.hwnd)) {
+    Add-Item "Følg vinduet du husket sist ($($script:LastRemembered.app))" { Start-Follow } | Out-Null
+  }
+  Add-Item 'Finn i alt Jonas har logget … (venstreklikk på øyet)' { Open-Finn } | Out-Null
   Add-Item 'Vis det Jonas har sendt …' { Show-Sent } | Out-Null
   Add-Item 'Åpne Jonas i Herah' { Start-Process ($script:Config.server.TrimEnd('/') + '/#/jonas') } | Out-Null
   Add-Item 'Koble til Herah …' { Show-Connect } | Out-Null
@@ -348,14 +427,34 @@ function Build-Menu {
   Add-Item 'Avslutt Jonas' { Stop-Jonas } | Out-Null
 }
 $Menu.add_Opening({ param($sender, $e) Build-Menu; $e.Cancel = $false })
-# Venstreklikk åpner også menyen
+$Tray.add_BalloonTipClicked({ if ($script:NoteAction -eq 'follow') { $script:NoteAction = $null; Start-Follow } })
+# Venstreklikk åpner «Finn» (søk i alt Jonas har logget), høyreklikk menyen
 $Tray.add_MouseClick({
   param($sender, $e)
-  if ($e.Button -eq [System.Windows.Forms.MouseButtons]::Left) {
-    $m = $Tray.GetType().GetMethod('ShowContextMenu', [System.Reflection.BindingFlags]'Instance,NonPublic')
-    if ($m) { $m.Invoke($Tray, $null) }
-  }
+  if ($e.Button -eq [System.Windows.Forms.MouseButtons]::Left) { Open-Finn }
 })
+
+# «Finn» er en side i Herah (#/jonas/finn), åpnet som et lite app-vindu nede ved øyet – i Vivaldi hvis den finnes (der er du
+# logget inn i Herah), ellers i Edge, som alltid finnes i Windows. Søket bruker vanlig innlogging; Jonas-nøkkelen kan ikke lese noe.
+function Open-Finn {
+  try {
+    $url = $script:Config.server.TrimEnd('/') + '/#/jonas/finn'
+    $wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+    $w = 460; $h = 720
+    $x = [Math]::Max(0, $wa.Right - $w - 12); $y = [Math]::Max(0, $wa.Bottom - $h - 12)
+    $exe = @(
+      (Join-Path $env:LOCALAPPDATA 'Vivaldi\Application\vivaldi.exe'),
+      (Join-Path $env:ProgramFiles 'Vivaldi\Application\vivaldi.exe'),
+      (Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'),
+      (Join-Path $env:ProgramFiles 'Microsoft\Edge\Application\msedge.exe')
+    ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+    if ($exe) { Start-Process -FilePath $exe -ArgumentList "--app=$url", "--window-size=$w,$h", "--window-position=$x,$y" }
+    else { Start-Process $url }
+  } catch {
+    Write-JonasLog "Finn: $($_.Exception.Message)"
+    Show-Info 'Fikk ikke åpnet Finn. Prøv «Åpne Jonas i Herah» i menyen.'
+  }
+}
 
 function New-JonasShortcut([string]$path) {
   $sh = New-Object -ComObject WScript.Shell
@@ -368,6 +467,7 @@ function New-JonasShortcut([string]$path) {
 }
 
 function Invoke-Forget {
+  Stop-Follow $null   # det du glemmer, skal ikke leses på nytt
   $cutoff = (Get-Date).AddMinutes(-15)
   $script:Current = $null
   foreach ($e in @($script:Queue.ToArray())) {
@@ -375,6 +475,150 @@ function Invoke-Forget {
   }
   try { $null = Invoke-Herah 'api/skjerm/glem' @{ minutter = 15 }; Show-Info 'De siste 15 minuttene er glemt.' }
   catch { Show-Info 'Fikk ikke slettet i Herah. Bruk «Slett siste 15 min» på Jonas-siden i Herah.' }
+}
+
+# ---------------------------------------------------------------------------
+# «Husk dette vinduet»: teksten i vinduet foran, lest med Windows' egen tekstgjenkjenning (OCR) – bare når du trykker hurtigtasten.
+# Bildet forlater aldri PC-en og lagres ikke; bare den rensede teksten sendes. Nettlesere, meldinger/e-post og alt reglene skjuler, leses aldri.
+# ---------------------------------------------------------------------------
+$script:OcrError = $null
+try {
+  Add-Type -AssemblyName System.Runtime.WindowsRuntime
+  $null = [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
+  $null = [Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics, ContentType = WindowsRuntime]
+  $script:AsTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+    $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
+  $script:Ocr = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
+  if (-not $script:Ocr) { $script:OcrError = 'Windows har ikke tekstgjenkjenning for språkene dine (Innstillinger → Tid og språk → Språk).' }
+} catch { $script:OcrError = 'Tekstgjenkjenning finnes ikke på denne PC-en.'; Write-JonasLog "Tekstgjenkjenning: $($_.Exception.Message)" }
+
+function Wait-WinRt($op, [type]$type) {
+  $task = $script:AsTask.MakeGenericMethod($type).Invoke($null, @($op))
+  if (-not $task.Wait(15000)) { throw 'Tekstgjenkjenningen svarte ikke innen 15 sekunder' }
+  return $task.Result
+}
+
+function Get-OcrText([System.Drawing.Bitmap]$bmp) {
+  $max = [Windows.Media.Ocr.OcrEngine]::MaxImageDimension
+  if ($bmp.Width -gt $max -or $bmp.Height -gt $max) {
+    $f = [Math]::Min($max / $bmp.Width, $max / $bmp.Height)
+    $small = New-Object System.Drawing.Bitmap $bmp, ([int]($bmp.Width * $f)), ([int]($bmp.Height * $f))
+    $bmp.Dispose(); $bmp = $small
+  }
+  $ms = New-Object System.IO.MemoryStream
+  try {
+    $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
+    $ms.Position = 0
+    $stream = [System.IO.WindowsRuntimeStreamExtensions]::AsRandomAccessStream($ms)
+    $decoder = Wait-WinRt ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
+    $soft = Wait-WinRt ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
+    $result = Wait-WinRt ($script:Ocr.RecognizeAsync($soft)) ([Windows.Media.Ocr.OcrResult])
+    return (($result.Lines | ForEach-Object { $_.Text }) -join "`n").Trim()
+  } finally { $ms.Dispose(); $bmp.Dispose() }
+}
+
+$script:NoteAction = $null   # hva som skjer når meldingen klikkes ('follow' eller ingenting)
+function Show-Note([string]$text, [bool]$warn = $false, [string]$action = $null) {
+  $icon = [System.Windows.Forms.ToolTipIcon]::Info
+  if ($warn) { $icon = [System.Windows.Forms.ToolTipIcon]::Warning }
+  $script:NoteAction = $action
+  $Tray.ShowBalloonTip(8000, 'Jonas', $text, $icon)
+}
+
+# Leser vinduet foran og sender den rensede teksten. $follow = $null: du trykket hurtigtasten (meldinger om alt);
+# ellers: følgingen leser på nytt (stille – bare hvis det er samme vindu og tittel, og teksten er endret).
+function Send-WindowText($follow) {
+  $auto = $null -ne $follow
+  $note = { param($t, $w) if (-not $auto) { Show-Note $t $w } }
+  # Vinduet foran leses før noe annet skjer (ellers kunne det blitt et av Jonas' egne)
+  $procId = [uint32]0; $hwnd = [IntPtr]::Zero
+  $bmp = [JonasCapture]::Foreground([ref]$procId, [ref]$hwnd)
+  try {
+    if ($script:OcrError) { & $note $script:OcrError $true; return }
+    if (-not $script:Token) { & $note 'Koble Jonas til Herah først (høyreklikk på øyet).' $true; return }
+    if ($null -eq $script:Config.rules -or -not $script:RedactionsOk) { & $note 'Jonas husker ikke tekst før reglene og rensemønstrene fra Herah er hentet og virker.' $true; return }
+    if ($script:PausedUntil) { & $note 'Jonas har pause – ingenting huskes.' $true; return }
+    if (-not $script:Active) { & $note 'Skjermloggen er av i Herah – slå på «Lagre det enhetene sender» på Jonas-siden.' $true; return }
+    if (-not $bmp -or $procId -eq 0 -or $procId -eq $PID) { & $note 'Fant ikke noe vindu å lese.' $true; return }
+    $p = Get-Process -Id $procId -ErrorAction SilentlyContinue
+    if (-not $p -or $SkipProcs -contains $p.ProcessName) { & $note 'Fant ikke noe vindu å lese.' $true; return }
+    $title = ([JonasWin]::ForegroundTitle()).Trim()
+    if ($auto -and ($hwnd -ne $follow.hwnd -or $title -ne $follow.title)) { return }   # et annet vindu eller dokument er foran
+    $app = Get-AppName $procId $p $title
+    if ($Browsers -contains $p.ProcessName.ToLower()) { & $note "Jonas leser ikke nettlesere (det kan være et privat vindu). Claude kan lese åpne nettsider fra loggen med les_side." $true; return }
+    $mode = Get-Mode $app
+    if ($mode -eq 'skjul') { Add-Skipped $app; & $note "Jonas leser aldri $app." $true; if ($auto) { Stop-Follow "Sluttet å følge $app – reglene i Herah skjuler det." }; return }
+    if ($mode -eq 'bare_program') { & $note "Jonas leser ikke tekst fra $app (meldinger og e-post kan ha navn og personopplysninger)." $true; if ($auto) { Stop-Follow "Sluttet å følge $app." }; return }
+    if ($auto) { $follow.last = Get-Date }   # neste forsøk om 10 min, uansett hvordan dette går
+    $raw = Get-OcrText $bmp; $bmp = $null
+    if (-not $raw) { & $note "Fant ingen tekst i $app." $true; return }
+    if ($raw.Length -gt 20000) { $raw = $raw.Substring(0, 20000) }
+    $text = Remove-Sensitive $raw
+    $cleanTitle = $null
+    if ($title) { $t300 = $title; if ($t300.Length -gt 300) { $t300 = $t300.Substring(0, 300) }; $cleanTitle = Remove-Sensitive $t300 }
+    if ($null -eq $text) { & $note 'Teksten kunne ikke renses, så den ble ikke sendt.' $true; return }
+    if ($auto -and $text -eq $follow.lastText) { return }   # uendret siden sist: ingenting å sende
+    $now = Get-Iso (Get-Date)
+    $entry = [ordered]@{ at = $now; until = $now; app = $app; title = $cleanTitle; text = $text }
+    try {
+      $data = Invoke-Herah 'api/skjerm/logg' @{ entries = @($entry) }
+      if ($null -ne $data.aktiv -and -not $data.aktiv) { $script:Active = $false; & $note 'Skjermloggen er av i Herah – teksten ble ikke lagret.' $true; return }
+      [void]$script:Sent.Add($entry); while ($script:Sent.Count -gt 200) { $script:Sent.RemoveAt(0) }
+      $script:LastSent = Get-Date
+    } catch {
+      [void]$script:Queue.Add($entry)
+      & $note 'Fikk ikke kontakt med Herah – teksten sendes med neste sending.' $true
+    }
+    if ($auto) { $follow.lastText = $text; $follow.count++; return }
+    $script:LastRemembered = [pscustomobject]@{ hwnd = $hwnd; title = $title; app = $app; text = $text }
+    if ($script:Follow -and $script:Follow.hwnd -eq $hwnd -and $script:Follow.title -eq $title) {
+      $script:Follow.last = Get-Date; $script:Follow.lastText = $text
+      Show-Note "Husket teksten i $app ($($text.Length) tegn). Jonas følger vinduet allerede."
+    } else {
+      Show-Note "Husket teksten i $app ($($text.Length) tegn).`nKlikk her for å følge vinduet – da leses det på nytt hvert 10. minutt mens du jobber i det." $false 'follow'
+    }
+  } catch {
+    Write-JonasLog "Husk dette vinduet: $($_.Exception.Message) (linje $($_.InvocationInfo.ScriptLineNumber))"
+    & $note 'Noe gikk galt da vinduet skulle leses. Se %APPDATA%\Jonas\jonas.log.' $true
+  } finally { if ($bmp) { $bmp.Dispose() } }
+}
+
+function Invoke-Remember { Send-WindowText $null }
+
+# ---------------------------------------------------------------------------
+# «Følg dette vinduet»: det vinduet du husket sist, leses på nytt hvert 10. minutt – bare mens akkurat det vinduet (med samme
+# tittel, altså samme dokument) er foran og du er aktiv, og bare når teksten er endret. Slutter når vinduet lukkes eller du sier stopp.
+# Én om gangen, og bare så lenge Jonas kjører (huskes ikke etter omstart).
+# ---------------------------------------------------------------------------
+$FollowEvery = 600   # sekunder
+$script:Follow = $null
+$script:LastRemembered = $null
+
+function Start-Follow {
+  $r = $script:LastRemembered
+  if (-not $r -or -not [JonasCapture]::IsWindow($r.hwnd)) { Show-Note 'Vinduet er lukket – trykk hurtigtasten i vinduet du vil følge.' $true; return }
+  $script:Follow = [pscustomobject]@{ hwnd = $r.hwnd; title = $r.title; app = $r.app; started = Get-Date; last = Get-Date; lastText = $r.text; count = 0 }
+  Write-JonasLog 'Følger et vindu'
+  Show-Note "Følger vinduet i $($r.app): det leses på nytt hvert 10. minutt mens du jobber i det. Slå av i menyen («Slutt å følge»)."
+}
+
+function Stop-Follow([string]$why) {
+  if (-not $script:Follow) { return }
+  $script:Follow = $null
+  Write-JonasLog 'Sluttet å følge et vindu'
+  if ($why) { Show-Note $why }
+}
+
+function Invoke-FollowTick {
+  $f = $script:Follow
+  if (-not $f) { return }
+  if (-not [JonasCapture]::IsWindow($f.hwnd)) { Stop-Follow "Sluttet å følge $($f.app) – vinduet er lukket."; return }
+  if (((Get-Date) - $f.last).TotalSeconds -lt $FollowEvery) { return }
+  if (-not $script:Token -or -not $script:Active -or $script:PausedUntil -or -not $script:RedactionsOk -or $script:OcrError) { return }
+  if ([JonasWin]::IdleSeconds() -gt 60) { return }                                    # bare mens du jobber
+  if ([JonasCapture]::ForegroundHandle() -ne $f.hwnd) { return }                     # bare når det er foran
+  if (([JonasWin]::ForegroundTitle()).Trim() -ne $f.title) { return }               # og samme dokument
+  Send-WindowText $f
 }
 
 function Show-Sent {
@@ -389,7 +633,12 @@ function Show-Sent {
     $e = $script:Sent[$i]
     $a = ([datetime]::Parse($e.at)).ToLocalTime(); $b = ([datetime]::Parse($e.until)).ToLocalTime()
     $lines.Add(('{0:d.M. HH:mm:ss}–{1:HH:mm:ss}   {2}' -f $a, $b, $e.app))
-    if ($e.title) { $lines.Add("    Tittel:  $($e.title)") } else { $lines.Add('    (bare programnavnet)') }
+    if ($e.title) { $lines.Add("    Tittel:  $($e.title)") } elseif (-not $e.text) { $lines.Add('    (bare programnavnet)') }
+    if ($e.text) {
+      $preview = ($e.text -replace '\s+', ' ')
+      if ($preview.Length -gt 300) { $preview = $preview.Substring(0, 300) + ' …' }
+      $lines.Add("    Tekst ($($e.text.Length) tegn):  $preview")
+    }
   }
   if ($script:Queue.Count -gt 0) { $lines.Add(''); $lines.Add("Venter på å bli sendt: $($script:Queue.Count)") }
   $lines.Add(''); $lines.Add('Hoppet over på PC-en siden oppstart (sendes aldri):')
@@ -448,10 +697,20 @@ function Stop-Jonas {
 # ---------------------------------------------------------------------------
 [Microsoft.Win32.SystemEvents]::add_SessionEnding({ Close-Segment (Get-Date); Save-Queue })
 
+# Hurtigtasten: Win+Shift+J, eller Ctrl+Alt+Shift+J hvis den er opptatt (ikke Ctrl+Alt+J – det er AltGr+J på norsk tastatur)
+$script:Hotkey = $null; $script:HotkeyName = $null
+foreach ($k in @(@{ mods = 0x8 -bor 0x4; name = 'Win+Shift+J' }, @{ mods = 0x2 -bor 0x1 -bor 0x4; name = 'Ctrl+Alt+Shift+J' })) {
+  $h = New-Object JonasHotkey ([uint32]$k.mods), ([uint32]0x4A)
+  if ($h.Registered) { $script:Hotkey = $h; $script:HotkeyName = $k.name; break }
+  $h.Dispose()
+}
+if ($script:Hotkey) { $script:Hotkey.add_Pressed({ Invoke-Remember }); Write-JonasLog "Hurtigtast: $($script:HotkeyName)" }
+else { Write-JonasLog 'Hurtigtast: verken Win+Shift+J eller Ctrl+Alt+Shift+J kunne registreres' }
+
 $T5 = New-Object System.Windows.Forms.Timer
 $T5.Interval = 5000
 $T5.add_Tick({
-  try { Invoke-Tick } catch {
+  try { Invoke-Tick; Invoke-FollowTick } catch {
     $msg = "Feil: $($_.Exception.Message)"
     if ($msg -ne $script:Problem) { Write-JonasLog "$msg (linje $($_.InvocationInfo.ScriptLineNumber))" }
     $script:Problem = $msg
@@ -489,6 +748,7 @@ try {
   [System.Windows.Forms.Application]::Run()
 } finally {
   Write-JonasLog 'Avsluttet'
+  if ($script:Hotkey) { $script:Hotkey.Dispose() }
   $Tray.Visible = $false
   $Tray.Dispose()
   $script:Mutex.ReleaseMutex()

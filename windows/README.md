@@ -22,7 +22,35 @@ Virker på Windows 10 og 11, også på ARM (Snapdragon X). Bruker bare Windows P
 
 Når Jonas starter, kan et PowerShell-vindu blinke kort. Det er normalt.
 
-## Menyen (høyreklikk eller venstreklikk på øyet)
+## Finn (venstreklikk på øyet)
+
+Et venstreklikk på øyet åpner **Finn**: et lite vindu nede til høyre der du søker i alt Jonas har logget (alle dagene loggen tar vare på) –
+programmer, titler, adresser og tekst du har husket. Det er en side i Herah (`#/jonas/finn`), åpnet som app-vindu i Vivaldi (der du er logget inn)
+eller Edge. Første gang i Edge må du logge inn i Herah. Søket bruker din vanlige innlogging – Jonas-nøkkelen på PC-en kan fortsatt bare sende.
+Høyreklikk gir menyen som før.
+
+## Husk dette vinduet (Win+Shift+J)
+
+Trykk **Win+Shift+J** mens et vindu er foran, så leser Jonas teksten i vinduet med Windows' egen tekstgjenkjenning og sender den til Herah.
+Da kan Claude svare på spørsmål om det du så, også etter at vinduet er lukket. Er Win+Shift+J opptatt, brukes **Ctrl+Alt+Shift+J** (menyen viser hvilken).
+
+- Bare når du trykker – aldri av seg selv.
+- Bildet av vinduet forlater aldri PC-en og lagres ikke. Bare den rensede teksten sendes (høyst 20 000 tegn).
+- **Nettlesere leses aldri** (det kan være et privat vindu – Claude kan lese åpne nettsider med `les_side`). Heller ikke meldinger og e-post
+  (Teams, Outlook …) eller noe reglene i Herah skjuler.
+- En melding nede til høyre sier hva som skjedde («Husket teksten i Word (1 234 tegn)», eller hvorfor ikke).
+- Teksten vises på Jonas-siden i Herah under «Tekst fra skjermen», og i «Vis det Jonas har sendt».
+- Trenger språkpakke med tekstgjenkjenning (norsk og engelsk har det). Mangler den, sier Jonas fra.
+- Jonas leser det som **vises** i vinduet – ikke hele dokumentet. Vil du ha mer med, bla og trykk igjen.
+
+### Følg dette vinduet
+
+Klikk på meldingen etter Win+Shift+J (eller velg **Følg vinduet du husket sist** i menyen), så følger Jonas vinduet: det leses på nytt
+**hvert 10. minutt**, men bare mens akkurat det vinduet med samme tittel (altså samme dokument) er foran og du jobber i det, og teksten
+sendes bare når den er endret. Følgingen stopper når vinduet lukkes, når du velger **Slutt å følge**, eller når du trykker **Glem siste 15 min**.
+Ett vindu om gangen, og bare så lenge Jonas kjører. Menyen viser hva som følges og når det sist ble lest.
+
+## Menyen (høyreklikk på øyet)
 
 - Status: hva som logges nå, pause, eller hvorfor ingenting logges
 - **Pause 15 min / 1 time / til i morgen**, **Fortsett nå**
@@ -34,7 +62,8 @@ Når Jonas starter, kan et PowerShell-vindu blinke kort. Det er normalt.
 
 - Reglene fra Herah gjelder: passordbehandlere og bank sendes aldri, Teams, Outlook og meldinger bare som programnavn. Egne regler lager du i Herah.
   Ingenting registreres før Jonas har hentet reglene og rensemønstrene fra Herah første gang.
-- Titlene renses for e-post, telefon, fødselsnummer, konto- og kortnummer og nøkler før de sendes, og Herah gjør det samme én gang til.
+- Titlene (og teksten fra «Husk dette vinduet») renses for e-post, telefon, fødselsnummer, konto- og kortnummer og nøkler før de sendes,
+  og Herah gjør det samme én gang til. Virker ikke rensemønstrene fra Herah, sendes bare programnavn – aldri noe urenset.
 - Ingenting registreres når du er borte (5 min uten mus/tastatur), når skjermen er låst, i pause, eller når loggen er av i Herah.
 - Nøkkelen er kryptert for Windows-brukeren din i `%APPDATA%\Jonas\config.json`. Det som ikke er sendt når du avslutter, ligger i `%APPDATA%\Jonas\queue.json`.
 
