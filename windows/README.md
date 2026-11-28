@@ -12,7 +12,8 @@ Virker på Windows 10 og 11, også på ARM (Snapdragon X). Bruker bare Windows P
 
 1. Lag en enhet i Herah: **Apper → Jonas → Legg til enhet** (type **Windows**). Kopier nøkkelen (`fws_…`). Den vises bare én gang.
 2. Last ned Jonas fra [github.com/Phroden/Jonas](https://github.com/Phroden/Jonas) (**Code → Download ZIP**) og pakk det ut.
-3. Åpne mappen `windows`, høyreklikk på `install.ps1` og velg **Kjør med PowerShell**.
+3. Åpne mappen `windows` og dobbeltklikk på **`install.cmd`**. (Høyreklikk på `install.ps1` → «Kjør med PowerShell» virker ofte ikke: Windows stopper skript
+   som er lastet ned, og vinduet blinker bare.) Installasjonen sjekker til slutt at Jonas kjører, og viser loggen hvis ikke.
    Spør Windows om du vil kjøre skriptet, svar ja. Det trengs ikke administrator.
 4. Jonas åpner **Koble Jonas til Herah**. Lim inn adressen (`https://herah.frodewerner.no`) og nøkkelen.
 5. Høyreklikk på øyet og slå på **Start ved innlogging**. Ligger øyet under **˄**, kan du dra det ned på oppgavelinja.
@@ -39,7 +40,13 @@ Når Jonas starter, kan et PowerShell-vindu blinke kort. Det er normalt.
 
 ## Oppdatere
 
-Last ned zip-fila på nytt og kjør `install.ps1` igjen. Den stopper Jonas, bytter ut skriptet og starter Jonas på nytt. Innstillingene beholdes.
+Last ned zip-fila på nytt og dobbeltklikk på `install.cmd` igjen. Den stopper Jonas, bytter ut skriptet og starter Jonas på nytt. Innstillingene beholdes.
+
+## Hvis øyet ikke kommer
+
+Se i `%APPDATA%\Jonas\jonas.log`. Der skriver Jonas når den starter og avslutter, og feilen hvis den stopper (bare feilmeldinger – aldri titler
+eller programmer). Ligger øyet under **˄**, kan du dra det ned på oppgavelinja, eller slå på **Windows PowerShell** under
+**Innstillinger → Personalisering → Oppgavelinje → Andre ikoner i systemstatusfeltet**.
 
 ## Avinstallere
 
