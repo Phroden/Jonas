@@ -1,6 +1,6 @@
 # Jonas for Windows
 
-Jonas er et øye i systemstatusfeltet (nede til høyre på oppgavelinja) som sender **skjermloggen** til Herah: hvilket program som er foran,
+Jonas er et ikon – hunden med halsbånd – i systemstatusfeltet (nede til høyre på oppgavelinja) som sender **skjermloggen** til Herah: hvilket program som er foran,
 og vindustittelen, med tid. Ingen skjermbilder, ingen tastetrykk, ingen tekst fra vinduene.
 
 **Nettleseren logges ikke herfra.** Adressene og titlene i Vivaldi, Chrome og Edge sendes av nettleserutvidelsen (`browser/`), som aldri kjører i private vinduer.
@@ -16,15 +16,15 @@ Virker på Windows 10 og 11, også på ARM (Snapdragon X). Bruker bare Windows P
    som er lastet ned, og vinduet blinker bare.) Installasjonen sjekker til slutt at Jonas kjører, og viser loggen hvis ikke.
    Spør Windows om du vil kjøre skriptet, svar ja. Det trengs ikke administrator.
 4. Jonas åpner **Koble Jonas til Herah**. Lim inn adressen (`https://herah.frodewerner.no`) og nøkkelen.
-5. Høyreklikk på øyet og slå på **Start ved innlogging**. Ligger øyet under **˄**, kan du dra det ned på oppgavelinja.
+5. Høyreklikk på ikonet og slå på **Start ved innlogging**. Ligger ikonet under **˄**, kan du dra det ned på oppgavelinja.
 6. Installer nettleserutvidelsen (se `browser/README.md`).
 7. Slå på loggen i Herah (**Lagre det enhetene sender**), hvis den ikke er på fra før.
 
 Når Jonas starter, kan et PowerShell-vindu blinke kort. Det er normalt.
 
-## Finn (venstreklikk på øyet)
+## Panelet (venstreklikk på ikonet)
 
-Et venstreklikk på øyet åpner **Finn**: et lite vindu nede til høyre der du søker i alt Jonas har logget (alle dagene loggen tar vare på) –
+Et venstreklikk på ikonet åpner **Jonas-panelet** i Herah (I dag, Møter, Finn og Rutiner). Fanen **Finn** er: et lite vindu nede til høyre der du søker i alt Jonas har logget (alle dagene loggen tar vare på) –
 programmer, titler, adresser og tekst du har husket. Det er en side i Herah (`#/jonas/finn`), åpnet som app-vindu i Vivaldi (der du er logget inn)
 eller Edge. Første gang i Edge må du logge inn i Herah. Søket bruker din vanlige innlogging – Jonas-nøkkelen på PC-en kan fortsatt bare sende.
 Høyreklikk gir menyen som før.
@@ -50,7 +50,12 @@ Klikk på meldingen etter Win+Shift+J (eller velg **Følg vinduet du husket sist
 sendes bare når den er endret. Følgingen stopper når vinduet lukkes, når du velger **Slutt å følge**, eller når du trykker **Glem siste 15 min**.
 Ett vindu om gangen, og bare så lenge Jonas kjører. Menyen viser hva som følges og når det sist ble lest.
 
-## Menyen (høyreklikk på øyet)
+## Ikonet
+
+Hunden viser status med en prikk nede til høyre: **grønn** = følger med, **gul** = pause (din egen eller satt i Herah-panelet), **rød** = noe er galt
+(holder du musa over ikonet, står det hva). Gråtonet hund uten prikk = loggen er av i Herah eller Jonas er ikke koblet til ennå.
+
+## Menyen (høyreklikk på ikonet)
 
 - Status: hva som logges nå, pause, eller hvorfor ingenting logges
 - **Pause 15 min / 1 time / til i morgen**, **Fortsett nå**
@@ -71,10 +76,10 @@ Ett vindu om gangen, og bare så lenge Jonas kjører. Menyen viser hva som følg
 
 Last ned zip-fila på nytt og dobbeltklikk på `install.cmd` igjen. Den stopper Jonas, bytter ut skriptet og starter Jonas på nytt. Innstillingene beholdes.
 
-## Hvis øyet ikke kommer
+## Hvis ikonet ikke kommer
 
 Se i `%APPDATA%\Jonas\jonas.log`. Der skriver Jonas når den starter og avslutter, og feilen hvis den stopper (bare feilmeldinger – aldri titler
-eller programmer). Ligger øyet under **˄**, kan du dra det ned på oppgavelinja, eller slå på **Windows PowerShell** under
+eller programmer). Ligger ikonet under **˄**, kan du dra det ned på oppgavelinja, eller slå på **Windows PowerShell** under
 **Innstillinger → Personalisering → Oppgavelinje → Andre ikoner i systemstatusfeltet**.
 
 ## Avinstallere

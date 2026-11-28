@@ -105,6 +105,8 @@ async function flush(force) {
     const sent = (await local.get("sent", [])).concat(batch).slice(-MAX_SENT);
     await local.set({
       queue: now.slice(batch.length), sent, active: r.data.aktiv !== false,
+      // Pause satt i Herah (Jonas-panelet) – gjelder alle enhetene
+      server_pause: typeof r.data.pause_til === "string" ? Date.parse(r.data.pause_til) || null : null,
       rules: Array.isArray(r.data.regler) ? r.data.regler : c.rules, rensing: Array.isArray(r.data.rensing) ? r.data.rensing : c.rensing, problem: null,
       ...(batch.length ? { last_sent: Date.now() } : {}),
     });

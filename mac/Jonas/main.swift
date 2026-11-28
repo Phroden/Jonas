@@ -102,7 +102,11 @@ func cleanURL(_ raw: String) -> (url: String, host: String)? {
 
 struct Snap: Equatable { var app: String; var bundle: String; var title: String?; var url: String?; var host: String; var isPrivate: Bool }
 struct Entry: Codable { var at: String; var until: String; var app: String; var title: String?; var url: String? }
-struct Reply: Decodable { let aktiv: Bool; let regler: [Rule]?; let rensing: [Redaction]? }
+extension ISO8601DateFormatter {
+  /// Herah sender tidspunkter med millisekunder (toISOString)
+  static let withFraction: ISO8601DateFormatter = { let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f }()
+}
+struct Reply: Decodable { let aktiv: Bool; let regler: [Rule]?; let rensing: [Redaction]?; let pause_til: String? }
 struct ErrorReply: Decodable { let error: String }
 
 func chromium(_ id: String) -> String {
@@ -161,6 +165,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
   var redactions: [(NSRegularExpression, String)]? = nil
   var pausedUntil: Date?
   var serverActive = true
+  var serverPause: Date?
   var locked = false
   var sending = false
   var lastCheck = Date.distantPast
@@ -313,6 +318,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
           self.sent.append(contentsOf: batch)
           if self.sent.count > self.maxSent { self.sent.removeFirst(self.sent.count - self.maxSent) }
           self.serverActive = r.aktiv
+          // Pause satt i Herah (Jonas-panelet): gjelder alle enhetene
+          self.serverPause = r.pause_til.flatMap { ISO8601DateFormatter.withFraction.date(from: $0) ?? ISO8601DateFormatter().date(from: $0) }
           if let regler = r.regler {
             self.serverRules = regler
             if let d = try? JSONEncoder().encode(regler) { defaults.set(d, forKey: "rules") }
@@ -355,6 +362,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if let p = pausedUntil, p > Date() {
       return Calendar.current.isDateInToday(p) ? "Pause til kl. \(hhmm(p))" : "Pause til i morgen kl. \(hhmm(p))"
     }
+    if !serverActive, let p = serverPause, p > Date() { return "Pause fra Herah til kl. \(hhmm(p))" }
     if !serverActive { return "Skjermloggen er av i Herah" }
     if serverRules.isEmpty { return "Venter på svar fra Herah …" }
     if redactions == nil { return "Logger bare programnavn – rensingen fra Herah virker ikke" }

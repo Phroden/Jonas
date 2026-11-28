@@ -4,7 +4,7 @@ const send = (msg) => chrome.runtime.sendMessage(msg);
 const clock = (t) => new Date(t).toLocaleTimeString("nb-NO", { hour: "2-digit", minute: "2-digit" });
 
 async function render() {
-  const s = await chrome.storage.local.get(["server", "token", "app", "rules", "rensing", "active", "paused_until", "problem", "last_sent", "queue"]);
+  const s = await chrome.storage.local.get(["server", "token", "app", "rules", "rensing", "active", "paused_until", "server_pause", "problem", "last_sent", "queue"]);
   $("setup").hidden = !!s.token;
   $("main").hidden = !s.token;
   if (!s.token) {
@@ -17,6 +17,7 @@ async function render() {
   st.className = "status";
   if (s.problem) { st.textContent = s.problem; st.classList.add("err"); }
   else if (paused) st.textContent = `Pause til kl. ${clock(s.paused_until)}`;
+  else if (s.active === false && (s.server_pause || 0) > Date.now()) st.textContent = `Pause fra Herah til kl. ${clock(s.server_pause)}`;
   else if (s.active === false) st.textContent = "Skjermloggen er av i Herah";
   else if (!s.rules) st.textContent = "Venter på svar fra Herah …";
   else if (!JonasLib.patternsOk(s.rensing)) { st.textContent = "Logger bare nettleserens navn – rensingen fra Herah virker ikke"; st.classList.add("err"); }
