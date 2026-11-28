@@ -28,6 +28,9 @@ Et venstreklikk på ikonet åpner **Jonas-panelet**: et lite vindu nede til høy
 (er det åpent fra før, hentes det fram). **Finn** søker i alt Jonas har logget (alle dagene loggen tar vare på) – programmer, titler, adresser og tekst du har husket.
 Panelet er en side i Herah (`#/jonas/finn?vindu=1`), åpnet som app-vindu i Vivaldi (der du er logget inn) eller Edge. Første gang i Edge må du logge inn i Herah.
 Det bruker din vanlige innlogging – Jonas-nøkkelen på PC-en kan fortsatt bare sende. Lenker til resten av Herah åpnes i en vanlig fane.
+**Ctrl+Shift+Mellomrom** åpner panelet med markøren i **Spør Jonas**: skriv et spørsmål («Hvor slapp jeg?», «Hva jobbet jeg med i formiddag?»), så svarer Claude ut fra
+skjermloggen i dag og i går, møtene og dagboken. Det virker bare når KI-tilgang til skjermloggen er slått på i Herah. (Er Ctrl+Shift+Mellomrom opptatt, brukes Ctrl+Alt+Shift+Mellomrom.
+Hurtigtasten gjelder overalt – i Word betyr den ellers hardt mellomrom.)
 Høyreklikk gir menyen som før.
 
 ## Husk dette vinduet (Win+Shift+J)
