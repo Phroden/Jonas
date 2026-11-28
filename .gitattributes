@@ -1,0 +1,2 @@
+# install.cmd lagres med CRLF og skal ikke gjøres om (cmd.exe vil ha Windows-linjeskift)
+*.cmd -text

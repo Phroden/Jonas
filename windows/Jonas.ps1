@@ -16,6 +16,20 @@
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Security
+
+# Loggfil for feil: Jonas kjører i skjult vindu, så uten den ser ingen hvorfor den stopper. Bare feilmeldinger og oppstart –
+# aldri titler, programmer eller annet Jonas registrerer. Holdes under 100 kB.
+$LogFile = Join-Path $env:APPDATA 'Jonas\jonas.log'
+function Write-JonasLog([string]$text) {
+  try {
+    New-Item -ItemType Directory -Force -Path (Split-Path $LogFile) | Out-Null
+    if ((Test-Path $LogFile) -and (Get-Item $LogFile).Length -gt 100KB) { Remove-Item $LogFile -Force }
+    Add-Content -Path $LogFile -Encoding UTF8 -Value ('{0:yyyy-MM-dd HH:mm:ss}  {1}' -f (Get-Date), $text)
+  } catch { }
+}
+# Stopper skriptet på en feil, står den i loggen
+trap { Write-JonasLog ("Stoppet: $($_.Exception.Message) (linje $($_.InvocationInfo.ScriptLineNumber))"); break }
+Write-JonasLog "Starter ($PSCommandPath, PowerShell $($PSVersionTable.PSVersion), $env:PROCESSOR_ARCHITECTURE)"
 [System.Windows.Forms.Application]::EnableVisualStyles()
 
 # Én Jonas om gangen. Holder en annen Jonas fortsatt på å avslutte (f.eks. rett etter install.ps1), venter vi litt på den
@@ -26,6 +40,7 @@ if (-not $created) {
   $owned = $false
   try { $owned = $script:Mutex.WaitOne(10000) } catch [System.Threading.AbandonedMutexException] { $owned = $true }  # den gamle ble stoppet
   if (-not $owned) {
+    Write-JonasLog 'Avslutter: en annen Jonas kjører allerede'
     [System.Windows.Forms.MessageBox]::Show("Jonas kjører allerede. Se etter øyet nede til høyre – det kan ligge under ˄.", 'Jonas') | Out-Null
     exit
   }
@@ -435,7 +450,13 @@ function Stop-Jonas {
 
 $T5 = New-Object System.Windows.Forms.Timer
 $T5.Interval = 5000
-$T5.add_Tick({ try { Invoke-Tick } catch { $script:Problem = "Feil: $($_.Exception.Message)" } })
+$T5.add_Tick({
+  try { Invoke-Tick } catch {
+    $msg = "Feil: $($_.Exception.Message)"
+    if ($msg -ne $script:Problem) { Write-JonasLog "$msg (linje $($_.InvocationInfo.ScriptLineNumber))" }
+    $script:Problem = $msg
+  }
+})
 $T5.Start()
 
 $T60 = New-Object System.Windows.Forms.Timer
@@ -463,9 +484,11 @@ $Start.add_Tick({
 $Start.Start()
 
 Update-Icon
+Write-JonasLog 'Kjører – øyet er i systemstatusfeltet'
 try {
   [System.Windows.Forms.Application]::Run()
 } finally {
+  Write-JonasLog 'Avsluttet'
   $Tray.Visible = $false
   $Tray.Dispose()
   $script:Mutex.ReleaseMutex()
