@@ -1,4 +1,4 @@
-﻿# Lager ikonene i windows/Jonas.ps1 (New-JonasIcon: logoen fra $JonasPng, gråtonet ved av/pause, statusprikk) og sjekker at det er
+﻿# Lager ikonene i windows/Jonas.ps1 (New-JonasIcon: logoen fra windows/jonas.png, gråtonet ved av/pause, statusprikk) og sjekker at det er
 # Jonas-ikonet og ikke reserveøyet. Bare på Windows (System.Drawing).
 Add-Type -AssemblyName System.Drawing
 $src = Join-Path (Split-Path $PSScriptRoot) 'windows/Jonas.ps1'
@@ -6,9 +6,8 @@ $ast = [System.Management.Automation.Language.Parser]::ParseFile($src, [ref]$nul
 foreach ($f in $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)) {
   if ('New-EyeIcon', 'New-JonasIcon' -contains $f.Name) { . ([scriptblock]::Create($f.Extent.Text)) }
 }
-$a = $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.AssignmentStatementAst] -and $args[0].Left.Extent.Text -eq '$JonasPng' }, $true) | Select-Object -First 1
-if (-not $a) { Write-Host '✗ fant ikke $JonasPng'; exit 1 }
-. ([scriptblock]::Create($a.Extent.Text))
+$JonasPng = Join-Path (Split-Path $PSScriptRoot) 'windows/jonas.png'
+if (-not (Test-Path $JonasPng)) { Write-Host '✗ fant ikke windows/jonas.png'; exit 1 }
 $script:Logged = @()
 function Write-JonasLog([string]$text) { $script:Logged += $text }
 $fail = 0

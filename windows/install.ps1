@@ -21,6 +21,9 @@ try {
 
   Copy-Item $src $dst -Force
   Unblock-File $dst
+  # Ikonet (hunden) ligger som egen fil ved siden av skriptet; mangler den, viser Jonas det gamle øyet
+  $png = Join-Path $PSScriptRoot 'jonas.png'
+  if (Test-Path $png) { Copy-Item $png (Join-Path $dir 'jonas.png') -Force; Unblock-File (Join-Path $dir 'jonas.png') }
 
   $ps = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
   $launch = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$dst`""
