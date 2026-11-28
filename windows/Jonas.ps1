@@ -496,6 +496,9 @@ function Build-Menu {
     Add-Item "Følg vinduet du husket sist ($($script:LastRemembered.app))" { Start-Follow } | Out-Null
   }
   Add-Item 'Finn i alt Jonas har logget … (venstreklikk på ikonet)' { Open-Finn } | Out-Null
+  $askName = 'Spør Jonas …'
+  if ($script:AskHotkey) { $askName = "Spør Jonas … ($($script:AskHotkeyName))" }
+  Add-Item $askName { Open-Finn -Ask } | Out-Null
   Add-Item 'Vis det Jonas har sendt …' { Show-Sent } | Out-Null
   Add-Item 'Åpne Jonas i Herah' { Start-Process ($script:Config.server.TrimEnd('/') + '/#/jonas') } | Out-Null
   Add-Item 'Koble til Herah …' { Show-Connect } | Out-Null
@@ -527,12 +530,14 @@ function Move-Panel([IntPtr]$hwnd) {
   [JonasWindow]::Place($hwnd, $b.x, $b.y, $b.w, $b.h)
 }
 $script:PanelTimer = $null
-function Open-Finn {
+# -Ask: «Spør Jonas» (hurtigtasten) – panelet åpnes på I dag med markøren i spørsmålsfeltet (?spor=1)
+function Open-Finn([switch]$Ask) {
   try {
     # Er panelet åpent fra før, hentes det fram i stedet for å åpne et nytt
     $open = [JonasWindow]::Find('Jonas')
     if ($open -ne [IntPtr]::Zero) { Move-Panel $open; return }
     $url = $script:Config.server.TrimEnd('/') + '/#/jonas/finn?vindu=1'
+    if ($Ask) { $url += '&spor=1' }
     $b = Get-PanelBounds
     $w = $b.w; $h = $b.h; $x = $b.x; $y = $b.y
     $exe = @(
@@ -547,11 +552,11 @@ function Open-Finn {
       if ($script:PanelTimer) { $script:PanelTimer.Stop(); $script:PanelTimer.Dispose() }
       $script:PanelTries = 0
       $script:PanelTimer = New-Object System.Windows.Forms.Timer
-      $script:PanelTimer.Interval = 250
+      $script:PanelTimer.Interval = 100
       $script:PanelTimer.add_Tick({
         $script:PanelTries++
         $hwnd = [JonasWindow]::Find('Jonas')
-        if ($hwnd -ne [IntPtr]::Zero -or $script:PanelTries -ge 40) {
+        if ($hwnd -ne [IntPtr]::Zero -or $script:PanelTries -ge 100) {
           $script:PanelTimer.Stop()
           if ($hwnd -ne [IntPtr]::Zero) { try { Move-Panel $hwnd } catch { Write-JonasLog "Panelvinduet: $($_.Exception.Message)" } }
         }
@@ -820,6 +825,16 @@ foreach ($k in @(@{ mods = 0x8 -bor 0x4; name = 'Win+Shift+J' }, @{ mods = 0x2 -
 if ($script:Hotkey) { $script:Hotkey.add_Pressed({ Invoke-Remember }); Write-JonasLog "Hurtigtast: $($script:HotkeyName)" }
 else { Write-JonasLog 'Hurtigtast: verken Win+Shift+J eller Ctrl+Alt+Shift+J kunne registreres' }
 
+# Spør Jonas: Ctrl+Shift+Mellomrom åpner panelet med markøren i spørsmålsfeltet (Ctrl+Alt+Shift+Mellomrom hvis den er opptatt)
+$script:AskHotkey = $null; $script:AskHotkeyName = $null
+foreach ($k in @(@{ mods = 0x2 -bor 0x4; name = 'Ctrl+Shift+Mellomrom' }, @{ mods = 0x2 -bor 0x1 -bor 0x4; name = 'Ctrl+Alt+Shift+Mellomrom' })) {
+  $h = New-Object JonasHotkey ([uint32]$k.mods), ([uint32]0x20)
+  if ($h.Registered) { $script:AskHotkey = $h; $script:AskHotkeyName = $k.name; break }
+  $h.Dispose()
+}
+if ($script:AskHotkey) { $script:AskHotkey.add_Pressed({ Open-Finn -Ask }); Write-JonasLog "Spør Jonas: $($script:AskHotkeyName)" }
+else { Write-JonasLog 'Spør Jonas: verken Ctrl+Shift+Mellomrom eller Ctrl+Alt+Shift+Mellomrom kunne registreres' }
+
 $T5 = New-Object System.Windows.Forms.Timer
 $T5.Interval = 5000
 $T5.add_Tick({
@@ -862,6 +877,7 @@ try {
 } finally {
   Write-JonasLog 'Avsluttet'
   if ($script:Hotkey) { $script:Hotkey.Dispose() }
+  if ($script:AskHotkey) { $script:AskHotkey.Dispose() }
   $Tray.Visible = $false
   $Tray.Dispose()
   $script:Mutex.ReleaseMutex()
