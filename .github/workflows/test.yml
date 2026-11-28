@@ -27,3 +27,6 @@ jobs:
       - name: Prøv tekstgjenkjenningen («Husk dette vinduet») i Windows PowerShell 5.1
         shell: powershell
         run: ./test/ocr.ps1
+      - name: Lag ikonene (hunden med statusprikk) i Windows PowerShell 5.1
+        shell: powershell
+        run: ./test/icon.ps1

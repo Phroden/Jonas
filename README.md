@@ -12,7 +12,9 @@ Ingen skjermbilder, ingen tastetrykk. Tekst fra et vindu leses bare når du ber 
 
 På Windows bruker du både `windows/` og `browser/`. På Mac holder `mac/`.
 
-På Windows åpner et venstreklikk på øyet **Finn**: søk i alt Jonas har logget, i et lite Herah-vindu (med din vanlige innlogging i Herah).
+På Windows åpner et venstreklikk på ikonet (hunden med halsbånd) Jonas-panelet i et lite Herah-vindu (med din vanlige innlogging i Herah): I dag, Møter, **Finn** (søk i alt Jonas har logget) og Rutiner.
+
+En **pause satt i Herah-panelet** gjelder alle enhetene: svaret fra `POST /api/skjerm/logg` har da `aktiv: false` og `pause_til` (ISO-tid), og programmene viser «Pause fra Herah til kl. …». Logoen ligger i `logo/jonas.png`.
 
 ## Slik kommer du i gang
 

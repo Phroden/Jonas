@@ -12,7 +12,7 @@ Den brukes sammen med Jonas for Windows, som ikke ser adressene i nettleseren. P
    for nettleseren bruker mappen direkte.
 3. Åpne `vivaldi://extensions` (Chrome: `chrome://extensions`, Edge: `edge://extensions`) og slå på **Utviklermodus**.
 4. Trykk **Last inn upakket** og velg mappen `browser`.
-5. Trykk på Jonas-ikonet (øyet) i verktøylinja – fest det gjerne. Lim inn adressen og nøkkelen, gi nettleseren et navn (f.eks. «Vivaldi») og trykk **Koble til**.
+5. Trykk på Jonas-ikonet (hunden) i verktøylinja – fest det gjerne. Lim inn adressen og nøkkelen, gi nettleseren et navn (f.eks. «Vivaldi») og trykk **Koble til**.
 
 ## I popup-en
 

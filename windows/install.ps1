@@ -43,7 +43,7 @@ try {
   Write-Host ''
   if ($running.Count) {
     Write-Host 'Jonas er installert og kjører.' -ForegroundColor Green
-    Write-Host 'Se etter øyet nede til høyre på oppgavelinja (det kan ligge under ˄). Høyreklikk på det for menyen.'
+    Write-Host 'Se etter Jonas-ikonet (hunden med halsbånd) nede til høyre på oppgavelinja (det kan ligge under ˄). Høyreklikk på det for menyen.'
     Write-Host 'Du finner også Jonas i Start-menyen.'
   } else {
     Write-Host 'Jonas er installert, men startet ikke.' -ForegroundColor Red

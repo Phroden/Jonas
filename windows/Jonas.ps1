@@ -1,5 +1,5 @@
 ﻿#Requires -Version 5.1
-# Jonas for Windows – et øye i systemstatusfeltet (nede til høyre) som sender skjermloggen til Herah (api/skjerm.ts).
+# Jonas for Windows – et ikon (hunden med halsbånd) i systemstatusfeltet (nede til høyre) som sender skjermloggen til Herah (api/skjerm.ts).
 #
 # Hvert 5. sekund: hvilket program som er foran og vindustittelen. Når noe endrer seg, blir det forrige en oppføring
 # med start og slutt. Hvert minutt sendes det som har samlet seg. Ingen skjermbilder, ingen tastetrykk, ingen tekst fra vinduene.
@@ -41,7 +41,7 @@ if (-not $created) {
   try { $owned = $script:Mutex.WaitOne(10000) } catch [System.Threading.AbandonedMutexException] { $owned = $true }  # den gamle ble stoppet
   if (-not $owned) {
     Write-JonasLog 'Avslutter: en annen Jonas kjører allerede'
-    [System.Windows.Forms.MessageBox]::Show("Jonas kjører allerede. Se etter øyet nede til høyre – det kan ligge under ˄.", 'Jonas') | Out-Null
+    [System.Windows.Forms.MessageBox]::Show("Jonas kjører allerede. Se etter Jonas-ikonet (hunden) nede til høyre – det kan ligge under ˄.", 'Jonas') | Out-Null
     exit
   }
 }
@@ -197,6 +197,7 @@ $script:Skipped = @{}
 $script:Current = $null
 $script:PausedUntil = $null
 $script:Active = $true
+$script:ServerPause = $null       # pause satt i Herah (svaret har pause_til)
 $script:Problem = $null
 $script:LastSent = $null
 $script:LastCheck = [datetime]::MinValue
@@ -317,6 +318,14 @@ function Invoke-Flush([bool]$force) {
       $script:LastSent = Get-Date
     }
     $script:Active = [bool]$data.aktiv
+    # Pause satt i Herah (Jonas-panelet): gjelder alle enhetene, ingenting lagres til den er over
+    $script:ServerPause = $null
+    if ($data.pause_til) {
+      try {
+        if ($data.pause_til -is [datetime]) { $script:ServerPause = $data.pause_til.ToLocalTime() }
+        else { $script:ServerPause = [datetime]::Parse([string]$data.pause_til, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AdjustToUniversal).ToLocalTime() }
+      } catch { }
+    }
     if ($null -ne $data.regler) { $script:Config.rules = @($data.regler) }
     if ($null -ne $data.rensing) { $script:Config.rensing = @($data.rensing); Update-Redactions }
     if ($null -ne $data.regler -or $null -ne $data.rensing) { Save-Config }
@@ -332,8 +341,11 @@ function Invoke-Flush([bool]$force) {
 }
 
 # ---------------------------------------------------------------------------
-# Øyet og menyen
+# Ikonet (hunden med halsbånd) og menyen
 # ---------------------------------------------------------------------------
+# Logoen (32 × 32 PNG) ligger i skriptet, så installeringen fortsatt er én fil. Statusen vises som en prikk nede til høyre
+# (grønn = følger med, gul = pause, rød = feil); av og pause er gråtonet. Går noe galt, brukes det gamle øyet.
+$JonasPng = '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'
 function New-EyeIcon([System.Drawing.Color]$color) {
   $bmp = New-Object System.Drawing.Bitmap 32, 32
   $g = [System.Drawing.Graphics]::FromImage($bmp)
@@ -345,11 +357,41 @@ function New-EyeIcon([System.Drawing.Color]$color) {
   $g.Dispose()
   return [System.Drawing.Icon]::FromHandle($bmp.GetHicon())
 }
-$IconOn = New-EyeIcon ([System.Drawing.Color]::FromArgb(240, 138, 75))
-$IconOff = New-EyeIcon ([System.Drawing.Color]::FromArgb(150, 145, 165))
+function New-JonasIcon([string]$state) {
+  try {
+    $bytes = [Convert]::FromBase64String($JonasPng)
+    $ms = New-Object System.IO.MemoryStream(,$bytes)
+    $src = [System.Drawing.Image]::FromStream($ms)
+    $bmp = New-Object System.Drawing.Bitmap 32, 32
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+    $rect = New-Object System.Drawing.Rectangle 0, 0, 32, 32
+    if ($state -eq 'on' -or $state -eq 'feil') {
+      $g.DrawImage($src, $rect)
+    } else {
+      $gray = [float[][]]@([float[]]@(0.3, 0.3, 0.3, 0, 0), [float[]]@(0.59, 0.59, 0.59, 0, 0), [float[]]@(0.11, 0.11, 0.11, 0, 0), [float[]]@(0, 0, 0, 0.85, 0), [float[]]@(0, 0, 0, 0, 1))
+      $attr = New-Object System.Drawing.Imaging.ImageAttributes
+      $attr.SetColorMatrix((New-Object System.Drawing.Imaging.ColorMatrix(,$gray)))
+      $g.DrawImage($src, $rect, 0, 0, $src.Width, $src.Height, [System.Drawing.GraphicsUnit]::Pixel, $attr)
+    }
+    $dot = switch ($state) { 'on' { [System.Drawing.Color]::FromArgb(47, 107, 80) } 'pause' { [System.Drawing.Color]::FromArgb(214, 150, 20) } 'feil' { [System.Drawing.Color]::FromArgb(192, 57, 43) } default { $null } }
+    if ($dot) {
+      $g.FillEllipse([System.Drawing.Brushes]::White, 19, 19, 13, 13)
+      $g.FillEllipse((New-Object System.Drawing.SolidBrush($dot)), 21, 21, 9, 9)
+    }
+    $g.Dispose(); $src.Dispose(); $ms.Dispose()
+    return [System.Drawing.Icon]::FromHandle($bmp.GetHicon())
+  } catch {
+    Write-JonasLog "Ikonet: $($_.Exception.Message)"
+    if ($state -eq 'on') { return New-EyeIcon ([System.Drawing.Color]::FromArgb(240, 138, 75)) }
+    return New-EyeIcon ([System.Drawing.Color]::FromArgb(150, 145, 165))
+  }
+}
+$Icons = @{ on = (New-JonasIcon 'on'); off = (New-JonasIcon 'off'); pause = (New-JonasIcon 'pause'); feil = (New-JonasIcon 'feil') }
 
 $Tray = New-Object System.Windows.Forms.NotifyIcon
-$Tray.Icon = $IconOff
+$Tray.Icon = $Icons.off
 $Tray.Text = 'Jonas'
 $Tray.Visible = $true
 $Menu = New-Object System.Windows.Forms.ContextMenuStrip
@@ -362,6 +404,7 @@ function Get-StatusText {
     if ($script:PausedUntil.Date -eq (Get-Date).Date) { return 'Pause til kl. ' + $script:PausedUntil.ToString('HH:mm') }
     return 'Pause til i morgen kl. ' + $script:PausedUntil.ToString('HH:mm')
   }
+  if ($script:ServerPause -and -not $script:Active) { return 'Pause fra Herah til kl. ' + $script:ServerPause.ToString('HH:mm') }
   if (-not $script:Active) { return 'Skjermloggen er av i Herah' }
   if ($null -eq $script:Config.rules) { return 'Venter på svar fra Herah …' }
   $only = ''
@@ -372,7 +415,10 @@ function Get-StatusText {
 
 function Update-Icon {
   $on = $script:Token -and $script:Active -and -not $script:PausedUntil -and -not $script:Problem -and $null -ne $script:Config.rules
-  if ($on) { $Tray.Icon = $IconOn } else { $Tray.Icon = $IconOff }
+  if ($script:Problem) { $Tray.Icon = $Icons.feil }
+  elseif ($on) { $Tray.Icon = $Icons.on }
+  elseif ($script:PausedUntil -or ($script:ServerPause -and -not $script:Active)) { $Tray.Icon = $Icons.pause }
+  else { $Tray.Icon = $Icons.off }
   $t = 'Jonas – ' + (Get-StatusText)
   if ($t.Length -gt 63) { $t = $t.Substring(0, 62) + '…' }
   $Tray.Text = $t
@@ -417,7 +463,7 @@ function Build-Menu {
   } elseif ($script:LastRemembered -and [JonasCapture]::IsWindow($script:LastRemembered.hwnd)) {
     Add-Item "Følg vinduet du husket sist ($($script:LastRemembered.app))" { Start-Follow } | Out-Null
   }
-  Add-Item 'Finn i alt Jonas har logget … (venstreklikk på øyet)' { Open-Finn } | Out-Null
+  Add-Item 'Finn i alt Jonas har logget … (venstreklikk på ikonet)' { Open-Finn } | Out-Null
   Add-Item 'Vis det Jonas har sendt …' { Show-Sent } | Out-Null
   Add-Item 'Åpne Jonas i Herah' { Start-Process ($script:Config.server.TrimEnd('/') + '/#/jonas') } | Out-Null
   Add-Item 'Koble til Herah …' { Show-Connect } | Out-Null
@@ -434,7 +480,7 @@ $Tray.add_MouseClick({
   if ($e.Button -eq [System.Windows.Forms.MouseButtons]::Left) { Open-Finn }
 })
 
-# «Finn» er en side i Herah (#/jonas/finn), åpnet som et lite app-vindu nede ved øyet – i Vivaldi hvis den finnes (der er du
+# «Finn» er en side i Herah (#/jonas/finn), åpnet som et lite app-vindu nede ved ikonet – i Vivaldi hvis den finnes (der er du
 # logget inn i Herah), ellers i Edge, som alltid finnes i Windows. Søket bruker vanlig innlogging; Jonas-nøkkelen kan ikke lese noe.
 function Open-Finn {
   try {
@@ -535,7 +581,7 @@ function Send-WindowText($follow) {
   $bmp = [JonasCapture]::Foreground([ref]$procId, [ref]$hwnd)
   try {
     if ($script:OcrError) { & $note $script:OcrError $true; return }
-    if (-not $script:Token) { & $note 'Koble Jonas til Herah først (høyreklikk på øyet).' $true; return }
+    if (-not $script:Token) { & $note 'Koble Jonas til Herah først (høyreklikk på ikonet).' $true; return }
     if ($null -eq $script:Config.rules -or -not $script:RedactionsOk) { & $note 'Jonas husker ikke tekst før reglene og rensemønstrene fra Herah er hentet og virker.' $true; return }
     if ($script:PausedUntil) { & $note 'Jonas har pause – ingenting huskes.' $true; return }
     if (-not $script:Active) { & $note 'Skjermloggen er av i Herah – slå på «Lagre det enhetene sender» på Jonas-siden.' $true; return }
@@ -562,7 +608,11 @@ function Send-WindowText($follow) {
     $entry = [ordered]@{ at = $now; until = $now; app = $app; title = $cleanTitle; text = $text }
     try {
       $data = Invoke-Herah 'api/skjerm/logg' @{ entries = @($entry) }
-      if ($null -ne $data.aktiv -and -not $data.aktiv) { $script:Active = $false; & $note 'Skjermloggen er av i Herah – teksten ble ikke lagret.' $true; return }
+      if ($null -ne $data.aktiv -and -not $data.aktiv) {
+        $script:Active = $false
+        if ($data.pause_til) { & $note 'Pause fra Herah – teksten ble ikke lagret.' $true } else { & $note 'Skjermloggen er av i Herah – teksten ble ikke lagret.' $true }
+        return
+      }
       [void]$script:Sent.Add($entry); while ($script:Sent.Count -gt 200) { $script:Sent.RemoveAt(0) }
       $script:LastSent = Get-Date
     } catch {
@@ -743,7 +793,7 @@ $Start.add_Tick({
 $Start.Start()
 
 Update-Icon
-Write-JonasLog 'Kjører – øyet er i systemstatusfeltet'
+Write-JonasLog 'Kjører – ikonet er i systemstatusfeltet'
 try {
   [System.Windows.Forms.Application]::Run()
 } finally {
