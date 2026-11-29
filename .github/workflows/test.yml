@@ -33,3 +33,6 @@ jobs:
       - name: Kompiler C#-koden (hurtigtast, bilde av vinduet, panelvinduet) i Windows PowerShell 5.1
         shell: powershell
         run: ./test/compile.ps1
+      - name: «Ikke følg» (programmer du har valgt bort) i Windows PowerShell 5.1
+        shell: powershell
+        run: ./test/ignore.ps1

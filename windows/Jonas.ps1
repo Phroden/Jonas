@@ -200,11 +200,12 @@ function Unprotect-Text([string]$t) {
 }
 
 function Read-Config {
-  $c = @{ server = 'https://herah.frodewerner.no'; token = ''; rules = $null; rensing = $null }
+  $c = @{ server = 'https://herah.frodewerner.no'; token = ''; rules = $null; rensing = $null; ikke_folg = @() }
   if (Test-Path $ConfigFile) {
     try {
       $j = Get-Content -Path $ConfigFile -Raw -Encoding UTF8 | ConvertFrom-Json
       foreach ($k in 'server', 'token', 'rules', 'rensing') { if ($null -ne $j.$k) { $c[$k] = $j.$k } }
+      if ($null -ne $j.ikke_folg) { $c.ikke_folg = @($j.ikke_folg | Where-Object { $_ }) }
     } catch { }
   }
   return $c
@@ -226,6 +227,7 @@ Update-Redactions
 $script:Queue = New-Object System.Collections.ArrayList
 $script:Sent = New-Object System.Collections.ArrayList
 $script:Skipped = @{}
+$script:LastApp = $null
 $script:Current = $null
 $script:PausedUntil = $null
 $script:Active = $true
@@ -245,7 +247,13 @@ function Test-Rule($r, [string]$app) {
   if ($m.Contains('.')) { return $a -eq $m }   # nettsteder: Windows-appen ser ingen adresser
   return $a.Contains($m)
 }
+# «Ikke følg» (menyen): programmer du har valgt bort på denne PC-en – behandles som «skjul» (lagres bare her, i config.json)
+function Test-Ignored([string]$app) {
+  foreach ($a in @($script:Config.ikke_folg)) { if ($a -and $app -ieq [string]$a) { return $true } }
+  return $false
+}
 function Get-Mode([string]$app) {
+  if (Test-Ignored $app) { return 'skjul' }
   $out = $null
   foreach ($r in @($script:Config.rules)) {
     if ($r -and (Test-Rule $r $app)) {
@@ -318,6 +326,7 @@ function Invoke-Tick {
   if ($idle -gt $IdleLimit) { Close-Segment $now.AddSeconds(-$idle); return }
   $snap = Get-Snapshot
   if (-not $snap) { Close-Segment $now; return }
+  $script:LastApp = $snap.app   # programmet som var foran sist (til «Ikke følg …» i menyen – når du klikker på ikonet, er oppgavelinja foran)
   if ($script:Current -and $script:Current.app -eq $snap.app -and $script:Current.title -eq $snap.title) { return }
   Close-Segment $now
   $script:Current = [pscustomobject]@{ app = $snap.app; title = $snap.title; start = $now }
@@ -482,6 +491,23 @@ function Build-Menu {
     Add-Item 'Pause til i morgen' { Set-Pause ((Get-Date).Date.AddDays(1).AddHours(6)) } | Out-Null
   }
   Add-Item 'Glem siste 15 min' { Invoke-Forget } | Out-Null
+  # Ikke følg programmet som var foran sist (bare på denne PC-en)
+  # (programnavnet ligger i Tag – ikke GetNewClosure, for da ser ikke klikket funksjonene i skriptet)
+  if ($script:LastApp -and -not (Test-Ignored $script:LastApp) -and (Get-Mode $script:LastApp) -ne 'skjul') {
+    $it = Add-Item "Ikke følg «$($script:LastApp)»" { param($sender) Set-Ignored ([string]$sender.Tag) $true }
+    $it.Tag = $script:LastApp
+  }
+  $ignored = @(@($script:Config.ikke_folg) | Where-Object { $_ })
+  if ($ignored.Count) {
+    $sub = New-Object System.Windows.Forms.ToolStripMenuItem("Følges ikke ($($ignored.Count))")
+    foreach ($a in $ignored) {
+      $i = New-Object System.Windows.Forms.ToolStripMenuItem("Følg «$a» igjen")
+      $i.Tag = [string]$a
+      $i.add_Click({ param($sender) Set-Ignored ([string]$sender.Tag) $false })
+      [void]$sub.DropDownItems.Add($i)
+    }
+    [void]$Menu.Items.Add($sub)
+  }
   Add-Separator
   if ($script:Hotkey -and $script:Hotkey.Registered) {
     Add-Item "Husk dette vinduet: trykk $($script:HotkeyName) mens vinduet er foran" { Show-Info "Trykk $($script:HotkeyName) mens vinduet du vil huske, er foran. Jonas leser teksten i vinduet med Windows' egen tekstgjenkjenning, renser den og sender den til Herah. Bildet lagres ikke. Nettlesere, meldinger og e-post leses aldri.`n`nKlikk på meldingen etterpå (eller velg «Følg» her) for å følge vinduet: da leses det på nytt hvert 10. minutt mens du jobber i det." } | Out-Null
@@ -661,7 +687,7 @@ function Send-WindowText($follow) {
     $app = Get-AppName $procId $p $title
     if ($Browsers -contains $p.ProcessName.ToLower()) { & $note "Jonas leser ikke nettlesere (det kan være et privat vindu). Claude kan lese åpne nettsider fra loggen med les_side." $true; return }
     $mode = Get-Mode $app
-    if ($mode -eq 'skjul') { Add-Skipped $app; & $note "Jonas leser aldri $app." $true; if ($auto) { Stop-Follow "Sluttet å følge $app – reglene i Herah skjuler det." }; return }
+    if ($mode -eq 'skjul') { Add-Skipped $app; & $note "Jonas leser aldri $app." $true; if ($auto) { Stop-Follow "Sluttet å følge $app – det skal ikke logges." }; return }
     if ($mode -eq 'bare_program') { & $note "Jonas leser ikke tekst fra $app (meldinger og e-post kan ha navn og personopplysninger)." $true; if ($auto) { Stop-Follow "Sluttet å følge $app." }; return }
     if ($auto) { $follow.last = Get-Date }   # neste forsøk om 10 min, uansett hvordan dette går
     $raw = Get-OcrText $bmp; $bmp = $null
@@ -718,6 +744,21 @@ function Start-Follow {
   $script:Follow = [pscustomobject]@{ hwnd = $r.hwnd; title = $r.title; app = $r.app; started = Get-Date; last = Get-Date; lastText = $r.text; count = 0 }
   Write-JonasLog 'Følger et vindu'
   Show-Note "Følger vinduet i $($r.app): det leses på nytt hvert 10. minutt mens du jobber i det. Slå av i menyen («Slutt å følge»)."
+}
+
+function Set-Ignored([string]$app, [bool]$on) {
+  $list = @(@($script:Config.ikke_folg) | Where-Object { $_ -and $_ -ine $app })
+  if ($on) { $list += $app }
+  $script:Config.ikke_folg = $list
+  Save-Config
+  if (-not $on) { Show-Note "Jonas følger $app igjen."; return }
+  # Det som ikke er sendt ennå, kastes; pågår det nå, lagres det ikke
+  if ($script:Current -and $script:Current.app -ieq $app) { $script:Current = $null }
+  foreach ($e in @($script:Queue.ToArray())) { if ([string]$e.app -ieq $app) { $script:Queue.Remove($e) } }
+  if ($script:Follow -and $script:Follow.app -ieq $app) { Stop-Follow $null }
+  if ($script:LastRemembered -and $script:LastRemembered.app -ieq $app) { $script:LastRemembered = $null }
+  Save-Queue
+  Show-Note "Jonas følger ikke $app på denne PC-en lenger. Det som er sendt fra før, kan du slette på Jonas-siden i Herah. Slå på igjen i menyen («Følges ikke»)."
 }
 
 function Stop-Follow([string]$why) {
