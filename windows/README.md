@@ -59,6 +59,13 @@ Ett vindu om gangen, og bare så lenge Jonas kjører. Menyen viser hva som følg
 Hunden viser status med en prikk nede til høyre: **grønn** = følger med, **gul** = pause (din egen eller satt i Herah-panelet), **rød** = noe er galt
 (holder du musa over ikonet, står det hva). Gråtonet hund uten prikk = loggen er av i Herah eller Jonas er ikke koblet til ennå.
 
+## Ikke følg et program
+
+Vil du ikke at Jonas skal logge et program på denne PC-en, høyreklikker du på hunden og velger **Ikke følg «Program»** – det er programmet som var foran
+før du klikket. Da logges det ikke lenger (heller ikke tittelen), «Husk dette vinduet» og «Følg» virker ikke der, og det som lå klart til å sendes
+fra det, kastes. Lista ligger bare på denne PC-en. Under **Følges ikke** i menyen ser du programmene og kan slå dem på igjen.
+Det som er sendt fra før, sletter du på Jonas-siden i Herah. Skal noe aldri logges fra noen av enhetene dine, legger du det inn som en regel der i stedet.
+
 ## Menyen (høyreklikk på ikonet)
 
 - Status: hva som logges nå, pause, eller hvorfor ingenting logges
